@@ -51,6 +51,12 @@ REQUIREMENTS:
 STYLE: follow the repo's conventions; read neighboring files before writing.
 Language for comments, docs, UI strings, and commits: [project conventions].
 Apply [../unslop-br/SKILL.md for PT-BR | ../humanizer/SKILL.md for English].
+CODE COMMENTS: add one only when it explains a why the code cannot show
+(constraint, invariant, pitfall, workaround and its cause). No comments that
+restate the code, narrate the change, keep commented-out code, or reference
+anything outside the repository (ticket, issue, PR, card, thread, chat, agent
+session); that context belongs in the commit or PR. Before committing, reread
+every comment the diff adds and delete the ones that fail this rule.
 
 REQUIRED CHECKS before committing: [test and typecheck commands]. Fix failures.
 COMMIT: one local commit; repo log language and style; git config author; never --author.
@@ -148,12 +154,20 @@ comments, UI strings, and test descriptions. Check the PR body against
 ../pr-description/SKILL.md Evidence rules. Preexisting formatting outside
 the changed text is outside this review's scope.
 
+PART 3, code comments: list every comment the diff adds that restates the
+code, narrates the change, keeps commented-out code, or references anything
+outside the repository (ticket, issue, PR, card, thread, chat, agent session).
+A comment stays only when it explains a why the code cannot show. Each listed
+comment is a finding to delete or rewrite.
+
 REPORT:
 ## Part 1, code
 - Verdict: approved / approve with changes / rejected
 - Numbered findings: severity (blocking/important/minor), file:line, failure mode, suggestion
 ## Part 2, prose
 - Table: exact text, location, violated rule, rewrite
+## Part 3, code comments
+- Table: file:line, comment, reason, delete or rewrite
 ## Coverage
 - Every changed file: read in full, or read in part with what you skipped
 - Each Part 1 area (correctness, security, edge cases, regressions, tests):
