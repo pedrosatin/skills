@@ -26,7 +26,7 @@ Infer from the operator's wording. Bare `/pr-description` with no publish verb a
 2. Collect the diff (`git diff <base>...<head>`), commits, and **observed** checks from the caller (commands, exits, notes, temp media paths). Do not invent results. On a refresh, write from the current full diff and describe the PR as it now stands; review rounds and the order of fixes stay out of the body.
 3. Write the body to `<repo>/.scratch/pr-description/body.md` on the checkout that owns the branch diff (often a feature worktree). This path is ephemeral draft material, not the issue tracker — specs and tickets stay on the primary worktree per `docs/agents/issue-tracker.md`. Do not commit this file.
 4. Apply `../unslop-br/SKILL.md` for PT-BR prose, or `../humanizer/SKILL.md` for English. Keep code identifiers and quoted material intact. Follow `../publication-hygiene/SKILL.md` for provenance in the body.
-5. Run the Change map self-check in [`references/change-map.md`](references/change-map.md): every surface the diff touches has its artifact or `N/A: <reason>`. Render the draft with `scripts/preview.py` and fix every `MERMAID ERROR`.
+5. Run the Change map self-check in [`references/change-map.md`](references/change-map.md): every surface the diff touches has its artifact or `N/A: <reason>`. Render the draft with `python3 <skill-dir>/scripts/preview.py <body.md>` (`<skill-dir>` is this skill's folder, not the product repo) and fix every `MERMAID ERROR`.
 6. Report the body path, the surfaces covered by the Change map, and which Evidence claims are observed vs planned vs N/A.
 
 ## Publish
@@ -64,9 +64,9 @@ Write the body as a cover note for a reviewer who will not read the code: they s
    | Contract or breaking change | The affected surface (API, schema, payload, config, CLI), a compact before/after, and migration |
    | Broad, generated, or cross-cutting | Why the breadth is needed and where review should start |
 
-2. **Change map** — required. Data flow before and after, rule table, sequence of system calls, contract diff, persisted data, and UI before and after, one artifact per surface the diff touches, following [`references/change-map.md`](references/change-map.md). Docs/config-only PRs write one `N/A: <reason>` line.
+2. **Change map** — required. Data flow before and after, rule table, sequence of system calls, contract diff, persisted data, and UI before and after, one artifact per surface the diff touches, following [`references/change-map.md`](references/change-map.md). PRs with no runtime change (docs, config, typo, rename) write one `N/A: <reason>` line.
 3. **Evidence** — observed validation only:
-   - UI: before/after screenshot of the same screen and state, or a short recording, via `--attach` on publish. Required for any visible change.
+   - UI: before/after screenshot of the same screen and state, or a short recording, via `--attach` on publish. Required for any visible change; the Change map reuses the same assets.
    - Behavior/API/CLI: command, exit, relevant output, or failing→passing test at a named revision.
    - Docs/chore: state that runtime verification is N/A and why.
 4. **Impact and rollback** — who/what is affected; git undo **and** irreversible data or external effects. Concrete statements only.

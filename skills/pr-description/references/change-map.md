@@ -13,8 +13,9 @@ Build every artifact from the code you read (entry function, branch, store, exte
 | Communication between systems: HTTP, queue, event, Lambda, another service's DB, env vars, secrets | **Sequence diagram of the new path**, with the changed calls highlighted and each call's timeout and failure behavior. |
 | Contract: API route, payload, event, schema, CLI flags, config keys | **Before/after of the contract** (`diff` or two JSON/schema blocks) and the migration. |
 | Persisted data: tables, columns, documents, cache keys | **What is written, before and after**: store, field, when, by whom. |
-| UI | **Screenshot before and after** of the same screen and state; a short recording when the change is an interaction. |
-| Docs, comments, lint, CI config, dependency bump with no runtime change | Write `N/A: <reason>` in one line. |
+| UI | **Screenshot before and after** of the same screen and state; a short recording when the change is an interaction. The same captures serve Evidence: attach once and reference the GitHub asset in both places, never a local path. |
+| Refactor that moves code but keeps behavior | **Call-tree or file-tree `diff`** (`../../show-me/references/visual-selection.md`) showing who now owns what, plus the test that proves behavior held. |
+| Docs, comments, typo, rename, formatting, lint, CI config, dependency bump with no runtime change | Write `N/A: <reason>` in one line, for example `N/A: rename only, no runtime change`. |
 
 A PR touching several surfaces carries several artifacts. Order them as the data travels: entry → rules → systems → storage → UI.
 
@@ -24,8 +25,9 @@ GitHub renders Mermaid in PR bodies, so the Change map uses Mermaid there. The t
 
 Mermaid that renders on the first try:
 
+- Mermaid's own shape syntax is fine: `DB[("orders")]` (store), `C{"region empty?"}` (decision), `S(["start"])`. The rules below apply to the text inside the shape.
 - `flowchart LR` for a straight path; `flowchart TD` as soon as there are decisions or branches (LR with branches shrinks to unreadable on GitHub); node ids alphanumeric (`A1`, `fillInfo`); every label in double quotes: `A1["fillOrderInformation"]`.
-- No parentheses, brackets, `#`, or `;` outside quotes. Edge labels go as `-->|"label"|`.
+- Parentheses, brackets, `#`, and `;` only inside the quoted label or as shape delimiters. Edge labels go as `-->|"label"|`.
 - At most ~15 nodes per diagram. Larger flows split into one diagram per stage.
 - Mark the delta with classes, and add the legend line under the diagram:
 

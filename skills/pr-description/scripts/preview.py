@@ -3,28 +3,48 @@
 
 Usage: preview.py <body.md> [out.html]
 
-Mermaid and marked are cached under ~/.cache/pr-description/ so the page works
-offline and in previewers that do not wait for CDN scripts. A diagram that
+Mermaid and marked (pinned, checksum-verified) are downloaded once to
+~/.cache/pr-description/ and inlined, so the page works offline after the first
+run and in previewers that do not wait for CDN scripts. A diagram that
 fails to parse shows "MERMAID ERROR" in red above its source.
 """
+import hashlib
 import json
 import pathlib
 import sys
 import urllib.request
 
+# Pinned with checksums: the scripts are inlined into a page the operator opens.
 LIBS = {
-    "mermaid.min.js": "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js",
-    "marked.min.js": "https://cdn.jsdelivr.net/npm/marked@12/marked.min.js",
+    "mermaid-11.17.2.min.js": (
+        "https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js",
+        "581ed7d74bd9048d0e3a91363927d72ef22942d7722546b27f7cc29e35390eb8",
+    ),
+    "marked-12.0.2.min.js": (
+        "https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js",
+        "15fabce5b65898b32b03f5ed25e9f891a729ad4c0d6d877110a7744aa847a894",
+    ),
 }
 CACHE = pathlib.Path.home() / ".cache" / "pr-description"
 
 
 def lib(name: str) -> str:
+    url, sha256 = LIBS[name]
     path = CACHE / name
     if not path.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(LIBS[name], path)
-    return path.read_text()
+        try:
+            data = urllib.request.urlopen(url, timeout=30).read()
+        except OSError as error:
+            sys.exit(f"preview.py: {name} is not cached and the download failed ({error}). "
+                     f"Connect once, or place the file at {path}.")
+        if hashlib.sha256(data).hexdigest() != sha256:
+            sys.exit(f"preview.py: checksum mismatch for {url}; nothing was written.")
+        path.write_bytes(data)
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != sha256:
+        sys.exit(f"preview.py: cached {path} does not match its checksum; delete it and rerun.")
+    return data.decode()
 
 
 def main() -> None:
@@ -40,9 +60,9 @@ code{{font-family:var(--font-mono,monospace);font-size:12px}}
 .mm{{overflow-x:auto;background:#fff;border-radius:var(--radius,8px);padding:16px;margin:8px 0}}
 .err{{color:#cf222e;font-weight:bold}}
 </style></head><body><div id=c></div>
-<script>{lib("marked.min.js")}</script><script>{lib("mermaid.min.js")}</script>
+<script>{lib("marked-12.0.2.min.js")}</script><script>{lib("mermaid-11.17.2.min.js")}</script>
 <script>
-document.getElementById('c').innerHTML = marked.parse({json.dumps(md)});
+document.getElementById('c').innerHTML = marked.parse({json.dumps(md).replace("<", "\\u003c")});
 mermaid.initialize({{startOnLoad:false, theme:'default'}});
 (async () => {{
   let i = 0;
