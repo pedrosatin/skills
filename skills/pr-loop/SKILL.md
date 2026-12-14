@@ -151,7 +151,11 @@ Coverage section backs it.
 PART 2, prose: apply ../unslop-br/SKILL.md for PT-BR or ../humanizer/SKILL.md
 for English to the PR body, commit messages, changed documentation, code
 comments, UI strings, and test descriptions. Check the PR body against
-../pr-description/SKILL.md Evidence rules. Preexisting formatting outside
+../pr-description/SKILL.md Evidence rules and its Change map
+(../pr-description/references/change-map.md): list the surfaces the diff
+touches; a surface with no artifact and no "N/A: <reason>", a diagram that
+contradicts the code, or a removed validation missing from the rule table is
+a blocking finding. Preexisting formatting outside
 the changed text is outside this review's scope.
 
 PART 3, code comments: list every comment the diff adds that restates the
