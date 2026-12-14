@@ -14,7 +14,7 @@ refresh rule are rewritten from ideas in Sentry's
 [`pr-writer`](https://github.com/getsentry/skills/tree/e94f222/skills/pr-writer)
 (Apache-2.0); no text was copied.
 
-Local additions: draft vs publish modes, `gh-axi` create/edit with idempotent
+Local additions: the required Change map (references/change-map.md), draft vs publish modes, `gh-axi` create/edit with idempotent
 head lookup, GitHub-only media via `--attach`, failure taxonomy for
 execution/capture/upload, and contracts with `pr-loop` and `publication-hygiene`.
 
