@@ -12,3 +12,5 @@ Its job:
 3. Save the file where the repo already keeps research notes. If there is no convention, resolve the **primary worktree** and write `<primary>/.scratch/research/<slug>.md` (not only inside a disposable agent worktree). Tell the operator the path.
 
 Done when every claim has a primary source, the file is written, and the path is reported.
+
+See `references/nao-existe.md`.
