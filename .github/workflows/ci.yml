@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: bash -n link.sh
+      - name: Check skill names and references
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/home/.agents"
+          ln -s "$GITHUB_WORKSPACE/skills" "$RUNNER_TEMP/home/.agents/skills"
+          HOME="$RUNNER_TEMP/home" bash skills/validate-agent-config/scripts/validate.sh | tee "$RUNNER_TEMP/lint.log"
+          # The script only warns on these two, and they must fail the check.
+          ! grep -E 'internal reference does not exist|is not kebab-case' "$RUNNER_TEMP/lint.log"
+      - run: node --test tests/*.test.mjs
