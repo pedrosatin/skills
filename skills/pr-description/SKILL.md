@@ -1,6 +1,6 @@
 ---
 name: pr-description
-description: "Draft a local PR body from the diff and observed validation, or create/edit the remote PR with evidence attachments. Use when writing or updating a PR description, opening a PR, or editing PR #N via '/pr-description', 'escreve a descrição da PR', 'abre a PR', 'cria a PR', or 'edita o body da #N'. Every body carries a Change map (data flow before/after, added and removed validations, system calls, UI before/after). Organizes and publishes evidence; does not run product verification or merge."
+description: "Draft a local PR body from the diff and observed validation, or create/edit the remote PR with evidence attachments. Use when writing or updating a PR description, opening a PR, or editing PR #N via '/pr-description', 'escreve a descrição da PR', 'abre a PR', 'cria a PR', or 'edita o body da #N'. Every body carries a Change map (before/after image with legend, new failure messages, system calls, UI before/after). Organizes and publishes evidence; does not run product verification or merge."
 ---
 
 # pr-description
@@ -26,13 +26,13 @@ Infer from the operator's wording. Bare `/pr-description` with no publish verb a
 2. Collect the diff (`git diff <base>...<head>`), commits, and **observed** checks from the caller (commands, exits, notes, temp media paths). Do not invent results. On a refresh, write from the current full diff and describe the PR as it now stands; review rounds and the order of fixes stay out of the body.
 3. Write the body to `<repo>/.scratch/pr-description/body.md` on the checkout that owns the branch diff (often a feature worktree). This path is ephemeral draft material, not the issue tracker — specs and tickets stay on the primary worktree per `docs/agents/issue-tracker.md`. Do not commit this file.
 4. Apply `../unslop-br/SKILL.md` for PT-BR prose, or `../humanizer/SKILL.md` for English. Keep code identifiers and quoted material intact. Follow `../publication-hygiene/SKILL.md` for provenance in the body.
-5. Run the Change map self-check in [`references/change-map.md`](references/change-map.md): every surface the diff touches has its artifact or `N/A: <reason>`. Render the draft with `python3 <skill-dir>/scripts/preview.py <body.md>` (`<skill-dir>` is this skill's folder, not the product repo) and fix every `MERMAID ERROR`.
+5. Run the Change map self-check in [`references/change-map.md`](references/change-map.md): every surface the diff touches has its artifact or `N/A: <reason>`. Render the draft with `python3 <skill-dir>/scripts/preview.py <body.md>` (`<skill-dir>` is this skill's folder, not the product repo). Fix every `MERMAID ERROR` and `AVISO DE CONTRASTE` it reports.
 6. Report the body path, the surfaces covered by the Change map, and which Evidence claims are observed vs planned vs N/A.
 
 ## Publish
 
 1. Ensure a current draft body exists (run draft first if missing or stale vs the final diff).
-2. Run `../publication-hygiene/SKILL.md` on the body, title, and diff. Fix findings before calling GitHub. Do not publish a body whose Change map misses a touched surface without `N/A: <reason>`, or that claims a UI change without before and after captures ready to attach.
+2. Run `../publication-hygiene/SKILL.md` on the body, title, and diff. Fix findings before calling GitHub. Do not publish a body whose Change map misses a touched surface without `N/A: <reason>`, or that claims a UI change without before and after captures ready to attach. Publish only a body that `preview.py` renders without `MERMAID ERROR` or `AVISO DE CONTRASTE`.
 3. Caller must have pushed the branch when creating a new PR.
 4. Resolve the target PR:
    - If the operator named `#N` or a URL, fetch it with `gh-axi pr view <n> --full` and `gh-axi api /repos/{owner}/{repo}/pulls/<n>`. Edit it only when `head.repo` matches this checkout's remote and `head.ref` matches the branch whose diff you drafted. If repo, base, or head disagree, stop and ask. Do not publish a local diff onto a different PR.
@@ -55,6 +55,8 @@ Partial create failures matter: `pr create` can open the PR and still fail on an
 
 Write the body as a cover note for a reviewer who will not read the code: they should see how data flows, which validations were added or removed, and how systems talk to each other from the body alone. Changed behavior and its effect come before implementation detail, and no section lists files one by one. Default sections when the repo has no template (headings in the project language); with a template, the Change map goes in its description or changes field, right after the summary:
 
+When the work came from a support ticket, put the ticket link alone on the first line of the body (`Ticket: <url>`), before any section; omit the line otherwise.
+
 1. **Summary** — problem and resulting behavior, sized to the change.
 
    | Change | Summary carries |
@@ -64,7 +66,7 @@ Write the body as a cover note for a reviewer who will not read the code: they s
    | Contract or breaking change | The affected surface (API, schema, payload, config, CLI), a compact before/after, and migration |
    | Broad, generated, or cross-cutting | Why the breadth is needed and where review should start |
 
-2. **Change map** — required. Data flow before and after, rule table, sequence of system calls, contract diff, persisted data, and UI before and after, one artifact per surface the diff touches, following [`references/change-map.md`](references/change-map.md). PRs with no runtime change (docs, config, typo, rename) write one `N/A: <reason>` line.
+2. **Change map** — required, one screen. A before/after image with a legend (cards for steps and rules, archify for connections between systems), plus the few artifacts [`references/change-map.md`](references/change-map.md) asks for the touched surfaces; each fact appears once. PRs with no runtime change (docs, config, typo, rename) write one `N/A: <reason>` line.
 3. **Evidence** — observed validation only:
    - UI: before/after screenshot of the same screen and state, or a short recording, via `--attach` on publish. Required for any visible change; the Change map reuses the same assets.
    - Behavior/API/CLI: command, exit, relevant output, or failing→passing test at a named revision.
@@ -95,7 +97,7 @@ Follow the repo's convention from `git log`. The title names the dominant change
 
 ## Visuals
 
-The Change map follows [`references/change-map.md`](references/change-map.md) (Mermaid, because GitHub renders it). For any other visual of ownership or change shape, read `../show-me/references/visual-selection.md` directly; this shared reference does not invoke `/show-me`.
+The Change map follows [`references/change-map.md`](references/change-map.md): an image for the comparison, Mermaid only for what it cannot show. For any other visual of ownership or change shape, read `../show-me/references/visual-selection.md` directly; this shared reference does not invoke `/show-me`.
 
 ## Media
 

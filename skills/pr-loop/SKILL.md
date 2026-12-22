@@ -154,7 +154,7 @@ comments, UI strings, and test descriptions. Check the PR body against
 ../pr-description/SKILL.md Evidence rules and its Change map
 (../pr-description/references/change-map.md): list the surfaces the diff
 touches; a surface with no artifact and no "N/A: <reason>", a diagram that
-contradicts the code, or a removed validation missing from the rule table is
+contradicts the code, or a removed validation missing from the before/after image is
 a blocking finding. Preexisting formatting outside
 the changed text is outside this review's scope.
 
