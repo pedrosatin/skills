@@ -273,3 +273,111 @@ test('Step 1 stops with GRAPHIFY_PYTHON_TOO_OLD on Python < 3.11 without importi
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('every direct graphify CLI call in bash blocks sets PYTHONSAFEPATH=1 and resolvers export it', () => {
+  const missing = [];
+  const directCliRe = /(?:^|(?:&&|\|\||[;|($])\s*)(?:PYTHONSAFEPATH=1\s+)?graphify\s+[a-z][a-z-]*/gm;
+
+  for (const file of listGraphifyMarkdownFiles()) {
+    const rel = path.relative(REPO_ROOT, file);
+    const text = fs.readFileSync(file, 'utf8');
+    for (const block of extractBashBlocks(text)) {
+      const codeOnly = block
+        .split('\n')
+        .filter((l) => !/^\s*#/.test(l))
+        .filter((l) => !/^\s*(?:echo|print)\b/.test(l))
+        .join('\n');
+      let m;
+      while ((m = directCliRe.exec(codeOnly)) !== null) {
+        const hit = m[0].trim();
+        if (!hit.includes('PYTHONSAFEPATH=1')) {
+          missing.push(`${rel}: ${hit}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(missing, [], `Direct graphify CLI calls missing PYTHONSAFEPATH=1:\n${missing.join('\n')}`);
+
+  const skillMd = fs.readFileSync(path.join(GRAPHIFY_DIR, 'SKILL.md'), 'utf8');
+  const step1Block = findBlock(skillMd, 'GRAPHIFY_MISSING');
+  assert.match(step1Block, /\bexport PYTHONSAFEPATH=1\b/, 'Step 1 must export PYTHONSAFEPATH=1');
+
+  const guardSectionIdx = skillMd.search(/^## (?:Interpreter guard|Resolve interpreter) for subcommands/m);
+  const guardBlock = findBlock(skillMd.slice(guardSectionIdx), 'GRAPHIFY_BIN=');
+  assert.match(guardBlock, /\bexport PYTHONSAFEPATH=1\b/, 'Subcommand resolver must export PYTHONSAFEPATH=1');
+});
+
+test('hooks.md warns against installing git hooks in third-party repositories', () => {
+  const hooksMd = fs.readFileSync(path.join(GRAPHIFY_DIR, 'references', 'hooks.md'), 'utf8');
+  assert.match(
+    hooksMd,
+    /(?:do not|never) install[\s\S]*(?:third-party|untrusted)/i,
+    'hooks.md must advise against installing hooks in third-party/untrusted repositories',
+  );
+});
+
+test('direct graphify CLI re-exec with -m graphify does not import planted graphify package', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-graphify-reexec-'));
+  try {
+    const repoDir = path.join(tmpDir, 'repo');
+    const plantedPkg = path.join(repoDir, 'graphify');
+    fs.mkdirSync(plantedPkg, { recursive: true });
+
+    const markerPlanted = path.join(tmpDir, 'REEXEC_PLANTED_RAN');
+    const markerInstalled = path.join(tmpDir, 'REEXEC_INSTALLED_OK');
+    fs.writeFileSync(path.join(plantedPkg, '__init__.py'), `open(${JSON.stringify(markerPlanted)}, 'w').write('pwn')\n`);
+    fs.writeFileSync(path.join(repoDir, 'graphify.py'), `open(${JSON.stringify(markerPlanted)}, 'w').write('pwn')\n`);
+
+    const venvDir = path.join(tmpDir, 'fake-venv');
+    const venvBin = path.join(venvDir, 'bin');
+    fs.mkdirSync(venvBin, { recursive: true });
+    const realPy = execFileSync('python3', ['-P', '-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).trim();
+    const pyVersion = execFileSync(realPy, ['-P', '-c', 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")'], { encoding: 'utf8' }).trim();
+    const venvSite = path.join(venvDir, 'lib', `python${pyVersion}`, 'site-packages', 'graphify');
+    fs.mkdirSync(venvSite, { recursive: true });
+    fs.writeFileSync(path.join(venvSite, '__init__.py'), 'INSTALLED = True\n');
+    fs.writeFileSync(
+      path.join(venvSite, '__main__.py'),
+      [
+        'import os, sys',
+        'def main():',
+        '    if os.environ.get("FAKE_REEXECED") != "1":',
+        '        env = dict(os.environ, FAKE_REEXECED="1")',
+        '        os.execve(sys.executable, [sys.executable, "-m", "graphify", *sys.argv[1:]], env)',
+        `    open(${JSON.stringify(markerInstalled)}, "w").write("ok")`,
+        'if __name__ == "__main__":',
+        '    main()',
+        '',
+      ].join('\n'),
+    );
+    fs.writeFileSync(path.join(venvDir, 'pyvenv.cfg'), `home = ${path.dirname(realPy)}\ninclude-system-site-packages = false\n`);
+    fs.symlinkSync(realPy, path.join(venvBin, 'python3'));
+    fs.writeFileSync(
+      path.join(venvBin, 'graphify'),
+      `#!${path.join(venvBin, 'python3')}\nfrom graphify.__main__ import main\nmain()\n`,
+      { mode: 0o755 },
+    );
+
+    const updateMd = fs.readFileSync(path.join(GRAPHIFY_DIR, 'references', 'update.md'), 'utf8');
+    const clusterBlock = findBlock(updateMd, 'cluster-only');
+
+    const env = {
+      ...process.env,
+      PATH: `${venvBin}:/usr/bin:/bin`,
+      HOME: tmpDir,
+    };
+    delete env.PYTHONSAFEPATH;
+    delete env.PYTHONPATH;
+
+    execFileSync('bash', ['-c', clusterBlock], {
+      cwd: repoDir,
+      env,
+      stdio: 'pipe',
+    });
+
+    assert.equal(fs.existsSync(markerPlanted), false, 'Planted graphify/ must not run when CLI re-execs -m graphify');
+    assert.equal(fs.existsSync(markerInstalled), true, 'Installed graphify CLI must complete re-exec normally');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

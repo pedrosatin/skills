@@ -72,6 +72,7 @@ Only when the path is one or more `https://github.com/...` URLs, or several loca
 Graphify requires **Python 3.11 or newer** (needed for `-P` safe-path isolation so repository files cannot shadow standard or installed modules). Never read an interpreter path or scan root from inside the target repository.
 
 ```bash
+export PYTHONSAFEPATH=1
 # Detect the correct Python interpreter (handles uv tool, pipx, venv, system installs)
 GRAPHIFY_PYTHON=""
 GRAPHIFY_BIN=$(command -v graphify 2>/dev/null || true)
@@ -131,7 +132,7 @@ else
 fi
 ```
 
-**In every subsequent bash block, use `"$GRAPHIFY_PYTHON" -P` (the absolute interpreter path resolved in Step 1).** When running in a new shell session, substitute that resolved absolute path or re-run the resolver — never read an interpreter or scan root from inside `graphify-out/`.
+**In every subsequent bash block, use `"$GRAPHIFY_PYTHON" -P` (the absolute interpreter path resolved in Step 1) and set `PYTHONSAFEPATH=1` on every direct `graphify <command>` call.** Because `graphify` subcommands such as `update`, `cluster-only`, `extract`, and `label` internally re-exec `python -m graphify` without `-P`, `PYTHONSAFEPATH=1` is required in the environment so the re-exec'd process never imports modules from the repository directory. When running in a new shell session, export `PYTHONSAFEPATH=1` again (or prefix each direct `graphify` call) and substitute the resolved absolute interpreter path or re-run the resolver — never read an interpreter or scan root from inside `graphify-out/`.
 
 ### Step 2 - Detect files
 
@@ -676,15 +677,15 @@ If `--obsidian` was given:
 - If `--obsidian-dir <path>` was also given, pass it via `--dir`. Otherwise defaults to `graphify-out/obsidian`.
 
 ```bash
-graphify export obsidian
-# or with custom dir: graphify export obsidian --dir ~/vaults/my-project
+PYTHONSAFEPATH=1 graphify export obsidian
+# or with custom dir: PYTHONSAFEPATH=1 graphify export obsidian --dir ~/vaults/my-project
 ```
 
 Generate the HTML graph (always, unless `--no-viz`):
 
 ```bash
-graphify export html  # auto-aggregates to community view if graph > 5000 nodes
-# or: graphify export html --no-viz
+PYTHONSAFEPATH=1 graphify export html  # auto-aggregates to community view if graph > 5000 nodes
+# or: PYTHONSAFEPATH=1 graphify export html --no-viz
 ```
 
 ### Steps 6b-8 - Wiki, Neo4j, FalkorDB, SVG, GraphML, MCP, benchmark (only on their flags)
@@ -807,9 +808,10 @@ The graph is the map. Your job after the pipeline is to be the guide.
 
 ## Resolve interpreter for subcommands
 
-Before running any subcommand below (`--update`, `--cluster-only`, `query`, `path`, `explain`, `add`, `--watch`), resolve `GRAPHIFY_PYTHON` fresh from the machine's own installation — never read an interpreter path from inside the target repository:
+Before running any subcommand below (`--update`, `--cluster-only`, `query`, `path`, `explain`, `add`, `--watch`), resolve `GRAPHIFY_PYTHON` fresh from the machine's own installation and export `PYTHONSAFEPATH=1` (a new shell session must set `PYTHONSAFEPATH=1` again) — never read an interpreter path from inside the target repository:
 
 ```bash
+export PYTHONSAFEPATH=1
 GRAPHIFY_PYTHON=""
 GRAPHIFY_BIN=$(command -v graphify 2>/dev/null || true)
 if [ -z "$GRAPHIFY_PYTHON" ] && command -v uv >/dev/null 2>&1; then
@@ -850,7 +852,7 @@ Both are non-default subcommands. `--update` re-extracts only new or changed fil
 When `graphify-out/graph.json` already exists and the user asks a question about the corpus, answer from the graph rather than rebuilding it:
 
 ```bash
-graphify query "<question>"
+PYTHONSAFEPATH=1 graphify query "<question>"
 ```
 
 Before traversal, expand the question against the graph's own vocabulary so a wording mismatch does not collapse the answer to noise. If the `graphify query` CLI is unavailable, fall back to an inline NetworkX traversal of `graphify-out/graph.json`. Answer using only what the graph output contains, and quote `source_location` when citing a specific fact. For that vocab-expansion step, the BFS/DFS traversal modes, the `--budget` cap, the NetworkX fallback, `save-result` feedback, and the `/graphify path` and `/graphify explain` flows, see `references/query.md`.
