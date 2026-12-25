@@ -93,24 +93,44 @@ function matchTicketField(content, fieldName) {
   return stripHtmlComments(match[1]);
 }
 
+export function readSafeTextFile(filePath, rootDir = null, maxBytes = 2 * 1024 * 1024) {
+  let fd = null;
+  try {
+    const st = fs.lstatSync(filePath);
+    if (!st.isFile() || st.isSymbolicLink() || st.size > maxBytes) return null;
+    if (rootDir) {
+      const realFile = fs.realpathSync(filePath);
+      const realRoot = fs.realpathSync(rootDir);
+      if (realFile !== realRoot && !realFile.startsWith(realRoot + path.sep)) return null;
+    }
+    const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
+    fd = fs.openSync(filePath, flags);
+    const fst = fs.fstatSync(fd);
+    if (!fst.isFile() || fst.size > maxBytes) return null;
+    const buf = Buffer.alloc(fst.size);
+    let offset = 0;
+    while (offset < fst.size) {
+      const n = fs.readSync(fd, buf, offset, fst.size - offset, offset);
+      if (n <= 0) break;
+      offset += n;
+    }
+    return buf.subarray(0, offset).toString('utf8');
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) {
+      try { fs.closeSync(fd); } catch {}
+    }
+  }
+}
+
 /**
  * Parse one ticket Markdown file. Returns null if it cannot be read.
  * `relativeTo` sets the base for `relPath` (defaults to the file's directory).
  */
 export function parseTicketFile(filePath, featureName, relativeTo = path.dirname(filePath), repoRoot = null) {
-  let content;
-  try {
-    const st = fs.lstatSync(filePath);
-    if (!st.isFile() || st.isSymbolicLink()) return null;
-    if (repoRoot) {
-      const real = fs.realpathSync(filePath);
-      const rootAbs = path.resolve(repoRoot);
-      if (real !== rootAbs && !real.startsWith(rootAbs + path.sep)) return null;
-    }
-    content = fs.readFileSync(filePath, 'utf8');
-  } catch {
-    return null;
-  }
+  const content = readSafeTextFile(filePath, repoRoot);
+  if (content === null) return null;
   const filename = path.basename(filePath, '.md');
 
   // ID: leading number of the filename (01 from 01-setup)

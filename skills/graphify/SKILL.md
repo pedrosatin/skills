@@ -69,45 +69,45 @@ Only when the path is one or more `https://github.com/...` URLs, or several loca
 
 ### Step 1 - Ensure graphify is installed
 
+Graphify requires **Python 3.11 or newer** (needed for `-P` safe-path isolation so repository files cannot shadow standard or installed modules). Never read an interpreter path or scan root from inside the target repository.
+
 ```bash
+export PYTHONSAFEPATH=1
 # Detect the correct Python interpreter (handles uv tool, pipx, venv, system installs)
-PYTHON=""
-GRAPHIFY_BIN=$(which graphify 2>/dev/null)
+GRAPHIFY_PYTHON=""
+GRAPHIFY_BIN=$(command -v graphify 2>/dev/null || true)
 # 1. uv tool installs — inspect an already-installed tool; do not fetch
-if [ -z "$PYTHON" ] && command -v uv >/dev/null 2>&1; then
+if [ -z "$GRAPHIFY_PYTHON" ] && command -v uv >/dev/null 2>&1; then
     _UV_TOOLS=$(uv tool dir 2>/dev/null)
     if [ -n "$_UV_TOOLS" ]; then
         for _name in graphifyy graphify; do
             _cand="$_UV_TOOLS/$_name/bin/python"
-            if [ -x "$_cand" ] && "$_cand" -c "import graphify" 2>/dev/null; then
-                PYTHON="$_cand"
+            if [ -x "$_cand" ] && "$_cand" -P -c "import sys, graphify; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" 2>/dev/null; then
+                GRAPHIFY_PYTHON="$_cand"
                 break
             fi
         done
     fi
 fi
 # 2. Read shebang from graphify binary (pipx and direct pip installs)
-if [ -z "$PYTHON" ] && [ -n "$GRAPHIFY_BIN" ]; then
+if [ -z "$GRAPHIFY_PYTHON" ] && [ -n "$GRAPHIFY_BIN" ]; then
     _SHEBANG=$(head -1 "$GRAPHIFY_BIN" | tr -d '#!')
     case "$_SHEBANG" in
         *[!a-zA-Z0-9/_.@-]*) ;;
-        *) "$_SHEBANG" -c "import graphify" 2>/dev/null && PYTHON="$_SHEBANG" ;;
+        *) "$_SHEBANG" -P -c "import sys, graphify; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" 2>/dev/null && GRAPHIFY_PYTHON="$_SHEBANG" ;;
     esac
 fi
-# 3. Fall back to python3
-if [ -z "$PYTHON" ]; then PYTHON="python3"; fi
-if ! "$PYTHON" -c "import graphify" 2>/dev/null; then
+# 3. Fall back to python3 (requires Python >= 3.11 for -P safe-path isolation)
+if [ -z "$GRAPHIFY_PYTHON" ]; then GRAPHIFY_PYTHON="python3"; fi
+if ! "$GRAPHIFY_PYTHON" -P -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" 2>/dev/null; then
+    echo "GRAPHIFY_PYTHON_TOO_OLD"
+elif ! "$GRAPHIFY_PYTHON" -P -c "import graphify" 2>/dev/null; then
     echo "GRAPHIFY_MISSING"
 else
-    # Write interpreter path for all subsequent steps (persists across invocations)
+    GRAPHIFY_PYTHON=$("$GRAPHIFY_PYTHON" -P -c "import sys; print(sys.executable)")
     mkdir -p graphify-out
-    "$PYTHON" -c "import sys; open('graphify-out/.graphify_python', 'w', encoding='utf-8').write(sys.executable)"
-    # Save scan root so `graphify update` (no args) knows where to look next time.
-    # The scan path is passed through a quoted heredoc, never substituted into the
-    # command line itself: a bare `cd <path>` (or an unquoted heredoc, which
-    # still expands $()/backticks in its body) would let a malicious path execute
-    # as shell code the moment this line runs.
-    "$PYTHON" -c "import os, sys; out_path = os.path.abspath('graphify-out/.graphify_root'); os.chdir(sys.stdin.readline().rstrip('\n')); open(out_path, 'w', encoding='utf-8').write(os.getcwd())" <<'GRAPHIFY_ROOT_EOF'
+    # Save scan root in the operator cache keyed by realpath(pwd), never inside the target repo.
+    "$GRAPHIFY_PYTHON" -P -c "import hashlib, os, sys; from pathlib import Path; cache = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'graphify' / 'roots'; cache.mkdir(parents=True, exist_ok=True); key = hashlib.sha256(os.path.realpath('.').encode('utf-8')).hexdigest(); target = os.path.realpath(sys.stdin.readline().rstrip('\n') or '.'); (cache / key).write_text(target, encoding='utf-8')" <<'GRAPHIFY_ROOT_EOF'
 INPUT_PATH
 GRAPHIFY_ROOT_EOF
 fi
@@ -115,33 +115,36 @@ fi
 
 If the import succeeds, print nothing and move straight to Step 2.
 
+If the block prints `GRAPHIFY_PYTHON_TOO_OLD`, stop and tell the operator that graphify requires **Python 3.11 or newer** (needed for `-P` safe-path isolation).
+
 If the block prints `GRAPHIFY_MISSING` (`graphify` is not on PATH and `import graphify` failed), ask the operator and wait before any install:
 
 > Graphify is not installed in this environment. Install it with `uv tool install graphifyy` or `pip install graphifyy`?
 
-This ask is done when they have answered. If they decline, stop the pipeline. After they confirm, run the install block below, then re-run this step's detection block so the sidecars are written with a working import:
+This ask is done when they have answered. If they decline, stop the pipeline. After they confirm, run the install block below, then re-run this step's detection block so `GRAPHIFY_PYTHON` and the cached scan root are resolved with a working import:
 
 ```bash
 if command -v uv >/dev/null 2>&1; then
     uv tool install --upgrade graphifyy -q 2>&1 | tail -3
 else
-    python3 -m pip install graphifyy -q 2>/dev/null \
-      || python3 -m pip install graphifyy -q --break-system-packages 2>&1 | tail -3
+    python3 -P -m pip install graphifyy -q 2>/dev/null \
+      || python3 -P -m pip install graphifyy -q --break-system-packages 2>&1 | tail -3
 fi
 ```
 
-**In every subsequent bash block, replace `python3` with `$(cat graphify-out/.graphify_python)` to use the correct interpreter.**
+**In every subsequent bash block, use `"$GRAPHIFY_PYTHON" -P` (the absolute interpreter path resolved in Step 1) and set `PYTHONSAFEPATH=1` on every direct `graphify <command>` call.** Because `graphify` subcommands such as `update`, `cluster-only`, `extract`, and `label` internally re-exec `python -m graphify` without `-P`, `PYTHONSAFEPATH=1` is required in the environment so the re-exec'd process never imports modules from the repository directory. When running in a new shell session, export `PYTHONSAFEPATH=1` again (or prefix each direct `graphify` call) and substitute the resolved absolute interpreter path or re-run the resolver — never read an interpreter or scan root from inside `graphify-out/`.
 
 ### Step 2 - Detect files
 
 ```bash
-$(cat graphify-out/.graphify_python) -c "
-import json
+"$GRAPHIFY_PYTHON" -P -c "
+import hashlib, json, os
 from graphify.detect import detect
 from pathlib import Path
 from graphify.paths import out_path
 from graphify.watch import _read_build_excludes, _read_build_gitignore
-INPUT_PATH = Path('graphify-out/.graphify_root').read_text(encoding=\"utf-8-sig\").strip()
+_rf = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'graphify' / 'roots' / hashlib.sha256(os.path.realpath('.').encode('utf-8')).hexdigest()
+INPUT_PATH = _rf.read_text(encoding='utf-8').strip() if _rf.is_file() else os.path.realpath('.')
 result = detect(Path(INPUT_PATH), extra_excludes=_read_build_excludes(out_path()), gitignore=_read_build_gitignore(out_path()))
 # Write the sidecar from Python, not a shell redirect, so the same block renders
 # on PowerShell hosts without console-encoding drift (#2528).
@@ -150,7 +153,7 @@ print(f'Detected {result[\"total_files\"]} files')
 "
 ```
 
-The block reads the scan root from the trusted `graphify-out/.graphify_root` that Step 1 resolved, so there is no path to substitute and a scan root containing quotes or shell metacharacters can never be re-interpreted as code (the same reason Step 1 writes it through a quoted heredoc). Do NOT cat or print the JSON - read it silently and present a clean summary instead:
+The block reads the scan root from the operator cache that Step 1 wrote (falling back to the current directory), so there is no path to substitute and no executable state is read from the target repository. Do NOT cat or print the JSON - read it silently and present a clean summary instead:
 
 ```
 Corpus: X files · ~Y words
@@ -203,15 +206,15 @@ Note: Parallelizing AST + semantic saves 5-15s on large corpora. AST is determin
 For any code files detected, run AST extraction in parallel with Part B subagents:
 
 ```bash
-$(cat graphify-out/.graphify_python) -c "
-import sys, json
+"$GRAPHIFY_PYTHON" -P -c "
+import hashlib, json, os, sys
 from graphify.extract import collect_files, extract
 from pathlib import Path
-import json
 
 code_files = []
 detect = json.loads(Path('graphify-out/.graphify_detect.json').read_text(encoding=\"utf-8\"))
-INPUT_PATH = Path('graphify-out/.graphify_root').read_text(encoding=\"utf-8-sig\").strip()
+_rf = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'graphify' / 'roots' / hashlib.sha256(os.path.realpath('.').encode('utf-8')).hexdigest()
+INPUT_PATH = _rf.read_text(encoding='utf-8').strip() if _rf.is_file() else os.path.realpath('.')
 for f in detect.get('files', {}).get('code', []):
     code_files.extend(collect_files(Path(f)) if Path(f).is_dir() else [Path(f)])
 
@@ -233,7 +236,7 @@ else:
 **Fast path:** If detection found zero docs, papers, and images (code-only corpus), skip Part B entirely and go straight to Part C. AST handles code - there is nothing for semantic subagents to do. **First write an empty semantic file** so Part C's merge has its input (it reads `.graphify_semantic.json` unconditionally; without this a code-only run hits `FileNotFoundError`):
 
 ```bash
-$(cat graphify-out/.graphify_python) -c "
+"$GRAPHIFY_PYTHON" -P -c "
 import json
 from pathlib import Path
 Path('graphify-out/.graphify_semantic.json').write_text(json.dumps({'nodes':[],'edges':[],'hyperedges':[],'input_tokens':0,'output_tokens':0}), encoding='utf-8')
@@ -255,8 +258,8 @@ Before dispatching any subagents, check which files already have cached extracti
 SPEC_PATH below is the **absolute** path of the `references/extraction-spec.md` that ships beside this SKILL.md — the same file Step B2 loads and hands to every subagent. It is the extraction prompt, so cache entries are attributed to it: when a graphify upgrade changes the prompt, entries produced by the old one are re-extracted instead of replayed, and unchanged prompts keep their entries (#1939). Substitute the real path in both Step B0 and Step B3 — pass the same one to each, and do not drop the argument.
 
 ```bash
-$(cat graphify-out/.graphify_python) -c "
-import json
+"$GRAPHIFY_PYTHON" -P -c "
+import hashlib, json, os
 from graphify.cache import check_semantic_cache
 from pathlib import Path
 
@@ -266,7 +269,8 @@ detect = json.loads(Path('graphify-out/.graphify_detect.json').read_text(encodin
 # every source file (#1392). Video is transcribed to a document in Step 2.5 first.
 all_files = [f for cat in ('document', 'paper', 'image') for f in detect['files'].get(cat, [])]
 
-INPUT_PATH = Path('graphify-out/.graphify_root').read_text(encoding=\"utf-8-sig\").strip()
+_rf = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'graphify' / 'roots' / hashlib.sha256(os.path.realpath('.').encode('utf-8')).hexdigest()
+INPUT_PATH = _rf.read_text(encoding='utf-8').strip() if _rf.is_file() else os.path.realpath('.')
 cached_nodes, cached_edges, cached_hyperedges, uncached = check_semantic_cache(all_files, root=INPUT_PATH, prompt_file='SPEC_PATH')
 
 # Always (re)write the cache file: write hits, else DELETE any leftover from a prior
@@ -311,7 +315,7 @@ Each subagent receives this exact prompt (substitute FILE_LIST, CHUNK_NUM, TOTAL
 
 CHUNK_PATH must be an **absolute** path — derive it before dispatching, and substitute TOTAL_CHUNKS so Step B3 can count chunks missing from disk:
 ```bash
-PROJECT_ROOT=$(pwd)  # cwd — where Part C globs graphify-out/ (NOT .graphify_root/scan dir, #1392)
+PROJECT_ROOT=$(pwd)  # cwd — where Part C globs graphify-out/ (NOT the cached scan dir, #1392)
 printf '%s\n' TOTAL_CHUNKS > graphify-out/.graphify_expected_chunks
 # Then for chunk N: CHUNK_PATH="${PROJECT_ROOT}/graphify-out/.graphify_chunk_0N.json"
 ```
@@ -335,11 +339,12 @@ If more than half the chunks failed or are missing, stop and tell the user to re
 A subagent that only read the first Read call's worth of a long file still writes a well-formed chunk, so "chunk file exists and parses" is not evidence of coverage. Compare each file's self-reported `coverage` against its real length:
 
 ```bash
-$(cat graphify-out/.graphify_python) -c "
-import json, glob
+"$GRAPHIFY_PYTHON" -P -c "
+import glob, hashlib, json, os
 from pathlib import Path
 
-INPUT_PATH = Path('graphify-out/.graphify_root').read_text(encoding=\"utf-8-sig\").strip()
+_rf = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'graphify' / 'roots' / hashlib.sha256(os.path.realpath('.').encode('utf-8')).hexdigest()
+INPUT_PATH = _rf.read_text(encoding='utf-8').strip() if _rf.is_file() else os.path.realpath('.')
 covered = {}
 for c in sorted(glob.glob('graphify-out/.graphify_chunk_*.json')):
     try:
@@ -375,7 +380,7 @@ Tell the user which files came up short and what was lost (the line counts are p
 
 Merge the valid chunk files into `.graphify_semantic_new.json`. **After each Agent call completes, read the real token counts from the Agent tool result's `usage` field and write them back into the chunk JSON before merging** — the chunk JSON itself always has placeholder zeros. Then run:
 ```bash
-$(cat graphify-out/.graphify_python) -c "
+"$GRAPHIFY_PYTHON" -P -c "
 import json, glob
 from pathlib import Path
 
@@ -421,8 +426,8 @@ print(f'Merged {len(valid)}/{expected} chunks: {total_in:,} in / {total_out:,} o
 
 Save new results to cache. Pass the same SPEC_PATH as Step B0 — it stamps each entry with the prompt that produced it, and a write under a different prompt than the read lands where the next run won't look (#1939):
 ```bash
-$(cat graphify-out/.graphify_python) -c "
-import json
+"$GRAPHIFY_PYTHON" -P -c "
+import hashlib, json, os
 from graphify.cache import save_semantic_cache
 from pathlib import Path
 
@@ -432,7 +437,8 @@ uncached = [line for line in Path('graphify-out/.graphify_uncached.txt').read_te
 # so the next --update re-dispatches it instead of serving a truncated extraction forever
 # (#2225). Same contract the library path uses for a truncated LLM response (#933/#1950).
 partial = [line for line in Path('graphify-out/.graphify_partial.txt').read_text(encoding=\"utf-8\").splitlines() if line] if Path('graphify-out/.graphify_partial.txt').exists() else []
-INPUT_PATH = Path('graphify-out/.graphify_root').read_text(encoding=\"utf-8-sig\").strip()
+_rf = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'graphify' / 'roots' / hashlib.sha256(os.path.realpath('.').encode('utf-8')).hexdigest()
+INPUT_PATH = _rf.read_text(encoding='utf-8').strip() if _rf.is_file() else os.path.realpath('.')
 saved = save_semantic_cache(new.get('nodes', []), new.get('edges', []), new.get('hyperedges', []), root=INPUT_PATH, allowed_source_files=uncached, prompt_file='SPEC_PATH', partial_source_files=partial)
 note = f' ({len(partial)} left partial for retry)' if partial else ''
 print(f'Cached {saved} files' + note)
@@ -441,7 +447,7 @@ print(f'Cached {saved} files' + note)
 
 Merge cached + new results into `graphify-out/.graphify_semantic.json`:
 ```bash
-$(cat graphify-out/.graphify_python) -c "
+"$GRAPHIFY_PYTHON" -P -c "
 import json
 from pathlib import Path
 
@@ -474,7 +480,7 @@ Clean up temp files: `rm -f graphify-out/.graphify_cached.json graphify-out/.gra
 #### Part C - Merge AST + semantic into final extraction
 
 ```bash
-$(cat graphify-out/.graphify_python) -c "
+"$GRAPHIFY_PYTHON" -P -c "
 import sys, json
 from pathlib import Path
 
@@ -519,12 +525,12 @@ print(f'Merged: {total} nodes, {edges} edges ({len(ast[\"nodes\"])} AST + {len(s
 
 ### Step 4 - Build graph, cluster, analyze, generate outputs
 
-**Before starting:** the code blocks below pass `directed=IS_DIRECTED` to `build_from_json()` and `force=IS_FORCE` to `to_json()`. Replace `IS_DIRECTED` with `True` if `--directed` was given (builds a `DiGraph` preserving edge direction source→target), otherwise `False` (the default undirected `Graph`). Replace `IS_FORCE` with `True` if `--force` was given (permits intentional shrink, e.g. after deleting files), otherwise `False`. Substitute both so no literal `IS_DIRECTED` or `IS_FORCE` is left in the code. INPUT_PATH is not substituted — each block reads the scan root from the trusted `graphify-out/.graphify_root` that Step 1 resolved.
+**Before starting:** the code blocks below pass `directed=IS_DIRECTED` to `build_from_json()` and `force=IS_FORCE` to `to_json()`. Replace `IS_DIRECTED` with `True` if `--directed` was given (builds a `DiGraph` preserving edge direction source→target), otherwise `False` (the default undirected `Graph`). Replace `IS_FORCE` with `True` if `--force` was given (permits intentional shrink, e.g. after deleting files), otherwise `False`. Substitute both so no literal `IS_DIRECTED` or `IS_FORCE` is left in the code. INPUT_PATH is not substituted — each block reads the scan root from the operator cache that Step 1 wrote.
 
 ```bash
 mkdir -p graphify-out
-$(cat graphify-out/.graphify_python) -c "
-import sys, json
+"$GRAPHIFY_PYTHON" -P -c "
+import hashlib, json, os, sys
 from graphify.build import build_from_json
 from graphify.cluster import cluster, score_all
 from graphify.analyze import god_nodes, surprising_connections, suggest_questions
@@ -534,7 +540,8 @@ from pathlib import Path
 
 extraction = json.loads(Path('graphify-out/.graphify_extract.json').read_text(encoding=\"utf-8\"))
 detection  = json.loads(Path('graphify-out/.graphify_detect.json').read_text(encoding=\"utf-8\"))
-INPUT_PATH = Path('graphify-out/.graphify_root').read_text(encoding=\"utf-8-sig\").strip()
+_rf = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'graphify' / 'roots' / hashlib.sha256(os.path.realpath('.').encode('utf-8')).hexdigest()
+INPUT_PATH = _rf.read_text(encoding='utf-8').strip() if _rf.is_file() else os.path.realpath('.')
 
 # root= mirrors the --update runbook (#1361): relativize source_file to the same
 # base so the full build and incremental --update never drift apart on re-extract.
@@ -579,20 +586,21 @@ print(f'Graph: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges, {len(co
 
 If this step prints `ERROR: Graph is empty`, stop and tell the user what happened - do not proceed to labeling or visualization.
 
-INPUT_PATH is read from `graphify-out/.graphify_root`; there is no path to substitute.
+INPUT_PATH is read from the operator cache; there is no path to substitute.
 
 ### Step 4.5 - Graph health check (read-only integrity gate)
 
 A non-destructive diagnostic on the extraction, before labeling. It surfaces edge collapse, dangling/missing endpoints, and self-loops — the silent-corruption modes of incremental updates and AST/LLM id mismatches. Read-only; never aborts.
 
 ```bash
-$(cat graphify-out/.graphify_python) -c "
-import json
+"$GRAPHIFY_PYTHON" -P -c "
+import hashlib, json, os
 from pathlib import Path
 from graphify.diagnostics import diagnose_extraction, format_diagnostic_report
 
 extraction = json.loads(Path('graphify-out/.graphify_extract.json').read_text(encoding=\"utf-8\"))
-INPUT_PATH = Path('graphify-out/.graphify_root').read_text(encoding=\"utf-8-sig\").strip()
+_rf = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'graphify' / 'roots' / hashlib.sha256(os.path.realpath('.').encode('utf-8')).hexdigest()
+INPUT_PATH = _rf.read_text(encoding='utf-8').strip() if _rf.is_file() else os.path.realpath('.')
 summary = diagnose_extraction(extraction, directed=IS_DIRECTED, root=INPUT_PATH)
 print(format_diagnostic_report(summary))
 flags = [f'{summary[k]} {label}' for k, label in (
@@ -606,17 +614,17 @@ print('GRAPH HEALTH WARNING: ' + '; '.join(flags) + ' - graph may be incomplete/
 "
 ```
 
-Substitute `IS_DIRECTED` as in Step 4 (INPUT_PATH is read from `graphify-out/.graphify_root`). If a `GRAPH HEALTH WARNING` prints, surface it in the final summary (do not abort — the graph is still usable, but the integrity issue must be visible, per the Honesty Rules).
+Substitute `IS_DIRECTED` as in Step 4 (INPUT_PATH is read from the operator cache). If a `GRAPH HEALTH WARNING` prints, surface it in the final summary (do not abort — the graph is still usable, but the integrity issue must be visible, per the Honesty Rules).
 
 ### Step 5 - Label communities
 
 Read `graphify-out/.graphify_analysis.json`. For each community key, look at its node labels and write a 2-5 word plain-language name (e.g. "Attention Mechanism", "Training Pipeline", "Data Loading").
 
-Then regenerate the report and save the labels for the visualizer:
+Then regenerate the report and save the labels for the visualizer (pass the JSON object of community labels via the single-quoted heredoc on stdin — never interpolate labels into double-quoted shell strings):
 
 ```bash
-$(cat graphify-out/.graphify_python) -c "
-import sys, json
+"$GRAPHIFY_PYTHON" -P -c '
+import hashlib, json, os, sys
 from graphify.build import build_from_json
 from graphify.cluster import score_all
 from graphify.analyze import god_nodes, surprising_connections, suggest_questions
@@ -624,39 +632,41 @@ from graphify.report import generate
 from graphify.export import to_json
 from pathlib import Path
 
-extraction = json.loads(Path('graphify-out/.graphify_extract.json').read_text(encoding=\"utf-8\"))
-detection  = json.loads(Path('graphify-out/.graphify_detect.json').read_text(encoding=\"utf-8\"))
-analysis   = json.loads(Path('graphify-out/.graphify_analysis.json').read_text(encoding=\"utf-8\"))
-INPUT_PATH = Path('graphify-out/.graphify_root').read_text(encoding=\"utf-8-sig\").strip()
+extraction = json.loads(Path("graphify-out/.graphify_extract.json").read_text(encoding="utf-8"))
+detection  = json.loads(Path("graphify-out/.graphify_detect.json").read_text(encoding="utf-8"))
+analysis   = json.loads(Path("graphify-out/.graphify_analysis.json").read_text(encoding="utf-8"))
+_rf = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "graphify" / "roots" / hashlib.sha256(os.path.realpath(".").encode("utf-8")).hexdigest()
+INPUT_PATH = _rf.read_text(encoding="utf-8").strip() if _rf.is_file() else os.path.realpath(".")
 
 # root= as in Step 4 / the --update runbook (#1361) — same base for node-key parity.
 G = build_from_json(extraction, root=INPUT_PATH, directed=IS_DIRECTED)
-communities = {int(k): v for k, v in analysis['communities'].items()}
-cohesion = {int(k): v for k, v in analysis['cohesion'].items()}
-tokens = {'input': extraction.get('input_tokens', 0), 'output': extraction.get('output_tokens', 0)}
+communities = {int(k): v for k, v in analysis["communities"].items()}
+cohesion = {int(k): v for k, v in analysis["cohesion"].items()}
+tokens = {"input": extraction.get("input_tokens", 0), "output": extraction.get("output_tokens", 0)}
 
-# LABELS - replace these with the names you chose above
-labels = LABELS_DICT
+labels = {int(k): v for k, v in json.load(sys.stdin).items()}
 
 # Regenerate questions with real community labels (labels affect question phrasing)
 questions = suggest_questions(G, communities, labels)
 
-report = generate(G, communities, cohesion, labels, analysis['gods'], analysis['surprises'], detection, tokens, INPUT_PATH, suggested_questions=questions)
-Path('graphify-out/GRAPH_REPORT.md').write_text(report, encoding=\"utf-8\")
-Path('graphify-out/.graphify_labels.json').write_text(json.dumps({str(k): v for k, v in labels.items()}, ensure_ascii=False), encoding=\"utf-8\")
+report = generate(G, communities, cohesion, labels, analysis["gods"], analysis["surprises"], detection, tokens, INPUT_PATH, suggested_questions=questions)
+Path("graphify-out/GRAPH_REPORT.md").write_text(report, encoding="utf-8")
+Path("graphify-out/.graphify_labels.json").write_text(json.dumps({str(k): v for k, v in labels.items()}, ensure_ascii=False), encoding="utf-8")
 # Re-export so graph.json nodes carry the curated community_name (#2490).
 # Same extraction as Step 4, so the #479 shrink-guard passes on node count;
 # if it still refuses, surface the guard message - do not force past it.
-wrote = to_json(G, communities, 'graphify-out/graph.json', community_labels=labels)
+wrote = to_json(G, communities, "graphify-out/graph.json", community_labels=labels)
 if not wrote:
-    print('ERROR: refused to shrink graphify-out/graph.json (existing graph has more nodes; #479).')
-    print('If this shrink is intentional (you deleted files), re-run a full build with --force.')
-print('Report updated with community labels')
-"
+    print("ERROR: refused to shrink graphify-out/graph.json (existing graph has more nodes; #479).")
+    print("If this shrink is intentional (you deleted files), re-run a full build with --force.")
+print("Report updated with community labels")
+' <<'GRAPHIFY_LABELS_EOF'
+{"0": "Community Name"}
+GRAPHIFY_LABELS_EOF
 ```
 
-Replace `LABELS_DICT` with the actual dict you constructed (e.g. `{0: "Attention Mechanism", 1: "Training Pipeline"}`).
-INPUT_PATH is read from `graphify-out/.graphify_root`; there is no path to substitute.
+Replace the JSON body in the heredoc with the actual string-keyed community labels you chose (e.g. `{"0": "Attention Mechanism", "1": "Training Pipeline"}`).
+INPUT_PATH is read from the operator cache; there is no path to substitute.
 
 ### Step 6 - Generate Obsidian vault (opt-in) + HTML
 
@@ -667,15 +677,15 @@ If `--obsidian` was given:
 - If `--obsidian-dir <path>` was also given, pass it via `--dir`. Otherwise defaults to `graphify-out/obsidian`.
 
 ```bash
-graphify export obsidian
-# or with custom dir: graphify export obsidian --dir ~/vaults/my-project
+PYTHONSAFEPATH=1 graphify export obsidian
+# or with custom dir: PYTHONSAFEPATH=1 graphify export obsidian --dir ~/vaults/my-project
 ```
 
 Generate the HTML graph (always, unless `--no-viz`):
 
 ```bash
-graphify export html  # auto-aggregates to community view if graph > 5000 nodes
-# or: graphify export html --no-viz
+PYTHONSAFEPATH=1 graphify export html  # auto-aggregates to community view if graph > 5000 nodes
+# or: PYTHONSAFEPATH=1 graphify export html --no-viz
 ```
 
 ### Steps 6b-8 - Wiki, Neo4j, FalkorDB, SVG, GraphML, MCP, benchmark (only on their flags)
@@ -687,8 +697,8 @@ These run only when their flag is present (`--wiki`, `--neo4j`/`--neo4j-push`, `
 ### Step 9 - Save manifest, update cost tracker, clean up, and report
 
 ```bash
-$(cat graphify-out/.graphify_python) -c "
-import json
+"$GRAPHIFY_PYTHON" -P -c "
+import hashlib, json, os
 from pathlib import Path
 from datetime import datetime, timezone
 from graphify.detect import save_manifest
@@ -696,7 +706,8 @@ from graphify.detect import save_manifest
 # Save manifest for --update
 detect = json.loads(Path('graphify-out/.graphify_detect.json').read_text(encoding=\"utf-8\"))
 extract = json.loads(Path('graphify-out/.graphify_extract.json').read_text(encoding=\"utf-8\"))
-INPUT_PATH = Path('graphify-out/.graphify_root').read_text(encoding=\"utf-8-sig\").strip()
+_rf = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'graphify' / 'roots' / hashlib.sha256(os.path.realpath('.').encode('utf-8')).hexdigest()
+INPUT_PATH = _rf.read_text(encoding='utf-8').strip() if _rf.is_file() else os.path.realpath('.')
 # In --update mode, 'all_files' carries the full corpus; 'files' is the changed
 # subset. Full-rebuild mode populates only 'files', so the fallback handles that.
 # root= relativizes the manifest keys to the scan root (same base as the build),
@@ -760,7 +771,7 @@ find graphify-out -maxdepth 1 -name '.graphify_chunk_*.json' -delete 2>/dev/null
 rm -f graphify-out/.needs_update 2>/dev/null || true
 ```
 
-INPUT_PATH is read from `graphify-out/.graphify_root` (the scan root Steps 4-5 used), so the manifest is relativized to the scan root.
+INPUT_PATH is read from the operator cache (the scan root Steps 4-5 used), so the manifest is relativized to the scan root.
 
 Tell the user (omit the obsidian line unless --obsidian was given):
 ```
@@ -795,22 +806,39 @@ The graph is the map. Your job after the pipeline is to be the guide.
 
 ---
 
-## Interpreter guard for subcommands
+## Resolve interpreter for subcommands
 
-Before running any subcommand below (`--update`, `--cluster-only`, `query`, `path`, `explain`, `add`), check that `.graphify_python` exists. If it's missing (e.g. user deleted `graphify-out/`), re-resolve the interpreter first:
+Before running any subcommand below (`--update`, `--cluster-only`, `query`, `path`, `explain`, `add`, `--watch`), resolve `GRAPHIFY_PYTHON` fresh from the machine's own installation and export `PYTHONSAFEPATH=1` (a new shell session must set `PYTHONSAFEPATH=1` again) — never read an interpreter path from inside the target repository:
 
 ```bash
-if [ ! -f graphify-out/.graphify_python ]; then
-    GRAPHIFY_BIN=$(which graphify 2>/dev/null)
-    if [ -n "$GRAPHIFY_BIN" ]; then
-        PYTHON=$(head -1 "$GRAPHIFY_BIN" | tr -d '#!')
-        case "$PYTHON" in *[!a-zA-Z0-9/_.@-]*) PYTHON="python3" ;; esac
-    else
-        PYTHON="python3"
+export PYTHONSAFEPATH=1
+GRAPHIFY_PYTHON=""
+GRAPHIFY_BIN=$(command -v graphify 2>/dev/null || true)
+if [ -z "$GRAPHIFY_PYTHON" ] && command -v uv >/dev/null 2>&1; then
+    _UV_TOOLS=$(uv tool dir 2>/dev/null)
+    if [ -n "$_UV_TOOLS" ]; then
+        for _name in graphifyy graphify; do
+            _cand="$_UV_TOOLS/$_name/bin/python"
+            if [ -x "$_cand" ] && "$_cand" -P -c "import sys, graphify; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" 2>/dev/null; then
+                GRAPHIFY_PYTHON="$_cand"
+                break
+            fi
+        done
     fi
-    mkdir -p graphify-out
-    "$PYTHON" -c "import sys; open('graphify-out/.graphify_python', 'w', encoding='utf-8').write(sys.executable)"
 fi
+if [ -z "$GRAPHIFY_PYTHON" ] && [ -n "$GRAPHIFY_BIN" ]; then
+    _SHEBANG=$(head -1 "$GRAPHIFY_BIN" | tr -d '#!')
+    case "$_SHEBANG" in
+        *[!a-zA-Z0-9/_.@-]*) ;;
+        *) "$_SHEBANG" -P -c "import sys, graphify; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" 2>/dev/null && GRAPHIFY_PYTHON="$_SHEBANG" ;;
+    esac
+fi
+if [ -z "$GRAPHIFY_PYTHON" ]; then GRAPHIFY_PYTHON="python3"; fi
+if ! "$GRAPHIFY_PYTHON" -P -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" 2>/dev/null; then
+    echo "GRAPHIFY_PYTHON_TOO_OLD" >&2
+    exit 1
+fi
+GRAPHIFY_PYTHON=$("$GRAPHIFY_PYTHON" -P -c "import sys; print(sys.executable)")
 ```
 
 ## For --update and --cluster-only
@@ -824,7 +852,7 @@ Both are non-default subcommands. `--update` re-extracts only new or changed fil
 When `graphify-out/graph.json` already exists and the user asks a question about the corpus, answer from the graph rather than rebuilding it:
 
 ```bash
-graphify query "<question>"
+PYTHONSAFEPATH=1 graphify query "<question>"
 ```
 
 Before traversal, expand the question against the graph's own vocabulary so a wording mismatch does not collapse the answer to noise. If the `graphify query` CLI is unavailable, fall back to an inline NetworkX traversal of `graphify-out/graph.json`. Answer using only what the graph output contains, and quote `source_location` when citing a specific fact. For that vocab-expansion step, the BFS/DFS traversal modes, the `--budget` cap, the NetworkX fallback, `save-result` feedback, and the `/graphify path` and `/graphify explain` flows, see `references/query.md`.

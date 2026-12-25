@@ -7,24 +7,27 @@ Load this when the user ran `/graphify add <url>` or passed `--watch`. Neither i
 Fetch a URL and add it to the corpus, then update the graph.
 
 ```bash
-$(cat graphify-out/.graphify_python) -c "
-import sys
+"$GRAPHIFY_PYTHON" -P -c '
+import json, sys
 from graphify.ingest import ingest
 from pathlib import Path
 
+p = json.load(sys.stdin)
 try:
-    out = ingest('URL', Path('./raw'), author='AUTHOR', contributor='CONTRIBUTOR')
-    print(f'Saved to {out}')
+    out = ingest(p["url"], Path("./raw"), author=p.get("author", ""), contributor=p.get("contributor", ""))
+    print(f"Saved to {out}")
 except ValueError as e:
-    print(f'error: {e}', file=sys.stderr)
+    print(f"error: {e}", file=sys.stderr)
     sys.exit(1)
 except RuntimeError as e:
-    print(f'error: {e}', file=sys.stderr)
+    print(f"error: {e}", file=sys.stderr)
     sys.exit(1)
-"
+' <<'GRAPHIFY_ADD_EOF'
+{"url": "URL", "author": "AUTHOR", "contributor": "CONTRIBUTOR"}
+GRAPHIFY_ADD_EOF
 ```
 
-Replace `URL` with the actual URL, `AUTHOR` with the user's name if provided, `CONTRIBUTOR` likewise. If the command exits with an error, tell the user what went wrong - do not silently continue. After a successful save, automatically run the `--update` pipeline on `./raw` to merge the new file into the existing graph.
+Replace `url`, `author`, and `contributor` in the heredoc with the actual values from the user (never interpolate them into double-quoted shell arguments). If the command exits with an error, tell the user what went wrong - do not silently continue. After a successful save, automatically run the `--update` pipeline on `./raw` to merge the new file into the existing graph.
 
 Supported URL types (auto-detected):
 - YouTube / any video URL → audio downloaded via yt-dlp, transcribed to `.txt` on next run (requires `pip install 'graphifyy[video]'`)
@@ -41,10 +44,11 @@ Supported URL types (auto-detected):
 Start a background watcher that monitors a folder and auto-updates the graph when files change.
 
 ```bash
-$(cat graphify-out/.graphify_python) -m graphify.watch "$(cat graphify-out/.graphify_root)" --debounce 3
+GRAPHIFY_ROOT=$("$GRAPHIFY_PYTHON" -P -c "import hashlib, os; from pathlib import Path; rf = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'graphify' / 'roots' / hashlib.sha256(os.path.realpath('.').encode('utf-8')).hexdigest(); print(rf.read_text(encoding='utf-8').strip() if rf.is_file() else os.path.realpath('.'))")
+"$GRAPHIFY_PYTHON" -P -m graphify.watch "$GRAPHIFY_ROOT" --debounce 3
 ```
 
-This watches the same folder graphify extracted, read from the trusted `graphify-out/.graphify_root` that Step 1 resolved - there is no path to substitute, so a scan root containing shell metacharacters can never be re-interpreted here. Behavior depends on what changed:
+This watches the same folder graphify extracted, read from the operator cache that Step 1 wrote (falling back to the current directory) — never from a file inside the target repository. Behavior depends on what changed:
 
 - **Code files only (.py, .ts, .go, etc.):** re-runs AST extraction + rebuild + cluster immediately, no LLM needed. `graph.json` and `GRAPH_REPORT.md` are updated automatically.
 - **Docs, papers, or images:** writes a `graphify-out/needs_update` flag and prints a notification to run `/graphify --update` (LLM semantic re-extraction required).
