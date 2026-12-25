@@ -1,9 +1,10 @@
 #!/usr/bin/env node
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { assignColumns, parseTicketFile, readScratchTickets } from './scratch-tickets.mjs';
+import { assignColumns, parseTicketFile, readSafeTextFile, readScratchTickets } from './scratch-tickets.mjs';
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter(a => a.startsWith('--')));
@@ -52,9 +53,9 @@ const outputFile = useFixture
 // 1. Gather Project Info
 let projectName = path.basename(repoRoot);
 try {
-  const pkgPath = path.join(repoRoot, 'package.json');
-  if (fs.existsSync(pkgPath)) {
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  const pkgText = readSafeTextFile(path.join(repoRoot, 'package.json'), repoRoot, 512_000);
+  if (pkgText !== null) {
+    const pkg = JSON.parse(pkgText);
     if (pkg.name) projectName = pkg.name;
   }
 } catch {}
@@ -243,7 +244,10 @@ function collectThemeFiles(root) {
   ];
   for (const rel of preferred) {
     const full = path.join(root, rel);
-    if (fs.existsSync(full) && fs.statSync(full).isFile()) files.push(full);
+    try {
+      const st = fs.lstatSync(full);
+      if (st.isFile() && !st.isSymbolicLink()) files.push(full);
+    } catch {}
   }
   walk(root, 0);
   return [...new Set(files)];
@@ -312,14 +316,8 @@ function collectBrandClassThemeCandidates(text, base, rel, push) {
   }
 }
 
-function readThemeFileText(file) {
-  try {
-    const st = fs.statSync(file);
-    if (st.size > 400_000) return null;
-    return fs.readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  }
+function readThemeFileText(file, root) {
+  return readSafeTextFile(file, root, 400_000);
 }
 
 function collectThemeCandidatesFromFiles(root, files) {
@@ -327,7 +325,7 @@ function collectThemeCandidatesFromFiles(root, files) {
   const push = (hex, score, source) => pushThemeCandidate(candidates, hex, score, source);
 
   for (const file of files) {
-    const text = readThemeFileText(file);
+    const text = readThemeFileText(file, root);
     if (text === null) continue;
     const base = path.basename(file).toLowerCase();
     const rel = path.relative(root, file).split(path.sep).join('/');
@@ -368,21 +366,31 @@ let rulesFile = null;
 let rulesContent = '';
 for (const cand of ['AGENTS.md', 'CLAUDE.md', 'CONTEXT.md']) {
   const candPath = path.join(repoRoot, cand);
-  try {
-    const st = fs.lstatSync(candPath);
-    if (st.isFile() && !st.isSymbolicLink()) {
-      rulesFile = cand;
-      rulesContent = fs.readFileSync(candPath, 'utf8');
-      break;
-    }
-  } catch {}
+  const text = readSafeTextFile(candPath, repoRoot);
+  if (text !== null) {
+    rulesFile = cand;
+    rulesContent = text;
+    break;
+  }
 }
 
 // 3. Discover Graphify
+function isSafeContainedFile(filePath, rootDir) {
+  try {
+    const st = fs.lstatSync(filePath);
+    if (!st.isFile() || st.isSymbolicLink()) return false;
+    const realFile = fs.realpathSync(filePath);
+    const realRoot = fs.realpathSync(rootDir);
+    return realFile === realRoot || realFile.startsWith(realRoot + path.sep);
+  } catch {
+    return false;
+  }
+}
+
 const graphHtmlPath = path.join(repoRoot, 'graphify-out', 'graph.html');
 const graphReportPath = path.join(repoRoot, 'graphify-out', 'GRAPH_REPORT.md');
-const hasGraph = fs.existsSync(graphHtmlPath);
-const graphReport = fs.existsSync(graphReportPath) ? fs.readFileSync(graphReportPath, 'utf8') : '';
+const hasGraph = isSafeContainedFile(graphHtmlPath, repoRoot);
+const graphReport = readSafeTextFile(graphReportPath, repoRoot) ?? '';
 const graphHtmlRel = hasGraph
   ? path.relative(outputDir, graphHtmlPath).split(path.sep).join('/')
   : '';
@@ -390,7 +398,16 @@ const graphHtmlRel = hasGraph
 // 4. Discover Archify Diagrams
 const archifyDiagrams = [];
 const archifyDir = path.join(repoRoot, '.archify');
-if (fs.existsSync(archifyDir)) {
+let archifySafe = false;
+try {
+  const ast = fs.lstatSync(archifyDir);
+  if (ast.isDirectory() && !ast.isSymbolicLink()) {
+    const realArchify = fs.realpathSync(archifyDir);
+    const realRoot = fs.realpathSync(repoRoot);
+    archifySafe = realArchify === realRoot || realArchify.startsWith(realRoot + path.sep);
+  }
+} catch {}
+if (archifySafe) {
   const findHtml = (dir) => {
     try {
       const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -401,7 +418,7 @@ if (fs.existsSync(archifyDir)) {
           archifyDiagrams.push({
             name: e.name,
             relPath: path.relative(outputDir, full).split(path.sep).join('/'),
-            mtime: fs.statSync(full).mtime.toISOString(),
+            mtime: fs.lstatSync(full).mtime.toISOString(),
           });
         }
       }
@@ -418,12 +435,8 @@ const docsSpecsDir = path.join(repoRoot, 'docs', 'specs');
 
 function parseSpecFile(filePath, featureName) {
   try {
-    const st = fs.lstatSync(filePath);
-    if (!st.isFile() || st.isSymbolicLink()) return null;
-    const real = fs.realpathSync(filePath);
-    const rootAbs = path.resolve(repoRoot);
-    if (real !== rootAbs && !real.startsWith(rootAbs + path.sep)) return null;
-    const content = fs.readFileSync(filePath, 'utf8');
+    const content = readSafeTextFile(filePath, repoRoot);
+    if (content === null) return null;
     const lines = content.split('\n');
     let title = featureName;
     for (const l of lines) {
@@ -500,7 +513,7 @@ if (fs.existsSync(docsTicketsDir)) {
     const files = fs.readdirSync(docsTicketsDir);
     for (const f of files) {
       if (f.endsWith('.md')) {
-        const t = parseTicketFile(path.join(docsTicketsDir, f), 'docs', repoRoot);
+        const t = parseTicketFile(path.join(docsTicketsDir, f), 'docs', repoRoot, repoRoot);
         if (t) tickets.push(t);
       }
     }
@@ -1793,9 +1806,69 @@ const html = `<!DOCTYPE html>
 </html>
 `;
 
-// 10. Write HTML
-fs.mkdirSync(outputDir, { recursive: true });
-fs.writeFileSync(outputFile, html, 'utf8');
+function writeSafeHtmlFile(rootDir, targetFile, content) {
+  const realRoot = fs.realpathSync(rootDir);
+  const rel = path.relative(rootDir, targetFile);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(`Refusing to write outside project root: ${targetFile}`);
+  }
+  const parts = rel.split(path.sep).filter(Boolean);
+  let cur = rootDir;
+  for (let i = 0; i < parts.length; i++) {
+    cur = path.join(cur, parts[i]);
+    let st;
+    try {
+      st = fs.lstatSync(cur);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') break;
+      throw err;
+    }
+    if (st.isSymbolicLink()) {
+      throw new Error(`Refusing to write through symlink: ${cur}`);
+    }
+    const isLeaf = i === parts.length - 1;
+    if (!isLeaf && !st.isDirectory()) {
+      throw new Error(`Expected directory in output path: ${cur}`);
+    }
+    if (isLeaf && !st.isFile()) {
+      throw new Error(`Refusing to overwrite non-file output path: ${cur}`);
+    }
+  }
+
+  const targetDir = path.dirname(targetFile);
+  fs.mkdirSync(targetDir, { recursive: true });
+  const realTargetDir = fs.realpathSync(targetDir);
+  if (realTargetDir !== realRoot && !realTargetDir.startsWith(realRoot + path.sep)) {
+    throw new Error(`Output directory resolves outside project root: ${targetDir}`);
+  }
+
+  const tmpFile = path.join(
+    targetDir,
+    `.${path.basename(targetFile)}.tmp.${process.pid}.${crypto.randomBytes(6).toString('hex')}`,
+  );
+  let fd = null;
+  try {
+    const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW || 0);
+    fd = fs.openSync(tmpFile, flags, 0o644);
+    fs.writeFileSync(fd, content, 'utf8');
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmpFile, targetFile);
+  } catch (err) {
+    if (fd !== null) {
+      try { fs.closeSync(fd); } catch {}
+    }
+    try { fs.unlinkSync(tmpFile); } catch {}
+    throw err;
+  }
+}
+
+try {
+  writeSafeHtmlFile(useFixture ? skillDir : repoRoot, outputFile, html);
+} catch (err) {
+  console.error(`[Project Hub] ${err.message}`);
+  process.exit(1);
+}
 
 if (useFixture) {
   const smokeFailures = [];
