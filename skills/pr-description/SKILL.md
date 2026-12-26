@@ -1,6 +1,6 @@
 ---
 name: pr-description
-description: "Draft a PR body with a Change map and evidence, or create/edit the remote PR. Use when writing/updating a PR description ('/pr-description', 'abre/cria a PR', 'edita PR #N')."
+description: "Draft a PR body with a Change map and evidence, or create/edit the remote PR. Use when writing/updating a PR description ('/pr-description', 'escreve a descrição da PR', 'abre/cria a PR', 'edita PR #N')."
 ---
 
 # pr-description
