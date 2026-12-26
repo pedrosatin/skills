@@ -1,6 +1,6 @@
 # skills
 
-Twenty-six skills that teach coding agents how I like work done: planning, pull requests, writing and code quality. They work with Claude Code, Codex, Gemini, Cursor, OpenCode and other agents.
+Twenty-four skills that teach coding agents how I like work done: planning, pull requests and code quality. They work with Claude Code, Codex, Gemini, Cursor, OpenCode and other agents.
 
 ```sh
 npx skills add pedrosatin/skills
@@ -10,7 +10,6 @@ Skills worth trying first:
 
 - **[`pr-loop`](skills/pr-loop/SKILL.md).** Takes one backlog item from code to a reviewed pull request.
 - **[`grilling`](skills/grilling/SKILL.md).** Questions your plan before anyone writes code. `to-spec` and `to-tickets` turn the answers into work.
-- **[`unslop-br`](skills/unslop-br/SKILL.md).** Removes AI writing habits from Brazilian Portuguese; [`humanizer`](skills/humanizer/SKILL.md) does it for English.
 - **[`clean-crap`](skills/clean-crap/SKILL.md).** Blocks delivery when complex JavaScript or TypeScript lacks tests.
 - **[`archify`](skills/archify/SKILL.md).** Draws architecture diagrams as interactive HTML.
 
@@ -22,7 +21,6 @@ Skills worth trying first:
 
 Original skills:
 
-- `unslop-br`: removes AI writing patterns in PT-BR.
 - `skill-eval`: measures one skill with and without it through `claude plugin eval` and records keep, patch, or kill (Claude Code only).
 - `prune-agent-config`: periodic pass that prunes instruction files and skills across harnesses, proving each cut.
 - `review-lesson`: turns one review miss or false positive into the cheapest durable guard.
@@ -43,7 +41,6 @@ Vendored skills and tools (see `ATTRIBUTION.md`):
 - `archify`: interactive HTML/SVG architecture diagrams, from tt-a1i.
 - `grilling`, `to-spec`, `to-tickets`, `research`, `teach`: Matt Pocock's planning and learning workflow (local adaptations: harness question UI; grilling close + to-spec catch-up for `GLOSSARY.md` / ADRs; see `ATTRIBUTION.md`).
 - `writing-for-agents`: rubric for documents an agent consumes (skills, `AGENTS.md`, `CLAUDE.md`), from Matt Pocock.
-- `humanizer`: prose editing, from Siqi Chen.
 - `show-me`: concise visual sketches for conversation and PR summaries, from HumanLayer (local path and opener adaptations; see `ATTRIBUTION.md`).
 - `mobile-native`, `break-ui`: make mobile web apps feel native and stress-test UI with worst-case data, from Emil Kowalski (shorter descriptions; see `ATTRIBUTION.md`).
 
@@ -97,9 +94,8 @@ from their respective skill roots via the created symlinks.
 
 Each folder in `skills/` is self-contained (`SKILL.md` and supporting files).
 
-Skill text is in English, except `unslop-br`, which targets PT-BR writing and
-stays in Brazilian Portuguese (`AGENTS.md` has the full convention). The
-Project Hub interface is in Portuguese.
+Skill text is in English (`AGENTS.md` has the full convention). The Project Hub
+interface is in Portuguese.
 
 </details>
 

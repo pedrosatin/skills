@@ -14,7 +14,7 @@ Deliver one backlog item per iteration. Subagents run sequentially (implement â†
 3. Tests and typecheck must pass before each commit. Discover the commands in step 0. If a package has no tests, the implementer adds them following the repo's conventions.
 4. Worktrees live in a persistent directory outside the repository, `~/.cache/worktrees/<slug>` by default, never in `/tmp`. A worktree can be resumed across sessions; its branch must be on origin before the iteration is finished. Resume with `git worktree add -b <branch> ~/.cache/worktrees/<slug> origin/<branch>`, or start from `origin/main` when no remote branch exists. Some linters skip that path: Biome with `!**/.cache` processes no files, so `pnpm run lint` and a husky pre-push hook fail. When step 0 finds the lint processing no files, recreate the worktree at `~/worktrees/<slug>` and use it for the whole iteration.
 5. Use `gh-axi` for GitHub. Read TOON output without piping it to jq.
-6. Follow the target project's language conventions for commits, PRs, docs, comments, and UI strings. Conversation uses the user's language. For PT-BR prose, apply `../unslop-br/SKILL.md`. For English prose, apply `../humanizer/SKILL.md`. PR bodies follow `../pr-description/SKILL.md`. Do not apply Portuguese vocabulary rules to other languages.
+6. Follow the target project's language conventions for commits, PRs, docs, comments, and UI strings. Conversation uses the user's language. If a skill that removes AI writing patterns in the output's language is installed, apply it to prose and name it in the subagent prompts below; otherwise drop that line from the prompts. PR bodies follow `../pr-description/SKILL.md`. Do not apply Portuguese vocabulary rules to other languages.
 7. When commands go through rtk, run package scripts with `pnpm -C <pkg> <script>`: rtk does not yet forward `--filter` to `tsc`, so `pnpm --filter <pkg> <script>` can run the compiler at the monorepo root, print help, and exit 1 as a false typecheck failure. A subagent interrupted by a usage limit or timeout may leave completed work uncommitted: inspect `git status` and `git diff` before starting over.
 
 ## When subagents are unavailable
@@ -50,7 +50,7 @@ REQUIREMENTS:
 
 STYLE: follow the repo's conventions; read neighboring files before writing.
 Language for comments, docs, UI strings, and commits: [project conventions].
-Apply [../unslop-br/SKILL.md for PT-BR | ../humanizer/SKILL.md for English].
+Apply [path of the installed prose skill for that language; omit this line if there is none].
 CODE COMMENTS: add one only when it explains a why the code cannot show
 (constraint, invariant, pitfall, workaround and its cause). No comments that
 restate the code, narrate the change, keep commented-out code, or reference
@@ -148,9 +148,10 @@ the diff does not handle it elsewhere, and no existing test covers it.
 Style belongs to the linter. "No issues" is a complete Part 1 when the
 Coverage section backs it.
 
-PART 2, prose: apply ../unslop-br/SKILL.md for PT-BR or ../humanizer/SKILL.md
-for English to the PR body, commit messages, changed documentation, code
-comments, UI strings, and test descriptions. Check the PR body against
+PART 2, prose: apply [path of the installed prose skill for the output's
+language; if there is none, check clarity and filler yourself] to the PR
+body, commit messages, changed documentation, code comments, UI strings, and
+test descriptions. Check the PR body against
 ../pr-description/SKILL.md Evidence rules and its Change map
 (../pr-description/references/change-map.md): list the surfaces the diff
 touches; a surface with no artifact and no "N/A: <reason>", a diagram that
