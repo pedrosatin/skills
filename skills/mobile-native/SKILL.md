@@ -1,6 +1,7 @@
 ---
 name: mobile-native
 description: Make a mobile web app feel native by fixing sticky hover, tap delay, 100vh, input zoom, overscroll, and safe areas. Use when building or reviewing a web UI for phones, a PWA, or touch interaction, or when a site feels wrong on a phone ("estranho no celular").
+disable-model-invocation: true
 ---
 
 # Feeling Native On Mobile

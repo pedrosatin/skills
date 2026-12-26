@@ -1,6 +1,6 @@
 ---
 name: pr-loop
-description: "Deliver one backlog item through /pr-loop: implement, clean, verify, review, correct, then publish and merge with authorization. Use when the user asks to run the delivery loop, ship a backlog item end to end, or process the next ready ticket through implement→review→PR→merge."
+description: "Deliver one backlog item end to end via /pr-loop: implement, verify, review, fix, open PR, and merge with approval. Use when running the delivery loop or shipping a ready ticket."
 ---
 
 # /pr-loop

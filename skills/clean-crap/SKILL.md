@@ -1,6 +1,7 @@
 ---
 name: clean-crap
 description: Measure JavaScript and TypeScript function complexity, join LCOV test coverage, compute CRAP scores, and gate delivery on a threshold. Use when running /clean-crap or as a deterministic complexity-and-coverage check before code review.
+disable-model-invocation: true
 ---
 
 # clean-crap
