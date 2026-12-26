@@ -50,6 +50,11 @@ Remover vícios é apenas metade do processo. O texto precisa carregar conteúdo
 - **Proibido falsas escalas ("desde X até Y").** Não crie escalas fictícias entre itens não graduáveis (exemplo: "desde simples scripts até complexos pipelines de IA"). Liste os componentes suportados diretamente.
 - **Proibido ciclo de sinônimos.** Não alterne entre múltiplos sinônimos para evitar repetir uma palavra técnica. Escolha o termo canônico (exemplo: "função", "tabela", "endpoint") e mantenha a consistência.
 
+### 5. Autoridade vaga
+- **Atribua a afirmação a quem a fez.** "Estudos mostram", "especialistas apontam", "a literatura indica" e "pesquisas recentes revelam" sem fonte nomeada viram a fonte e o que ela disse, quando o texto ou o operador a fornece ("a documentação do PostgreSQL recomenda..."). Sem fonte disponível, corte a atribuição e deixe a afirmação só se ela se sustenta sozinha; nunca invente a referência.
+  *Incorreto*: "Especialistas apontam que o cache reduz a latência, e o benchmark do time mediu queda de 40 ms para 5 ms."
+  *Correto*: "No benchmark do time, o cache reduziu a latência de 40 ms para 5 ms."
+
 ## Vocabulário proibido e substituições diretas
 
 ### Adjetivos inflados e buzzwords (eliminar)
