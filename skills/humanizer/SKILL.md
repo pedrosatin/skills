@@ -1,10 +1,6 @@
 ---
 name: humanizer
-description: |
-  Rewrite AI-sounding English prose so it reads like the writer without changing what it says.
-  Use when editing or reviewing English prose for AI tells: not-X-but-Y contrasts, one-line
-  closers, staged openers, forced triads, dashes everywhere, inflated claims, sales
-  language, stock AI words, bold labels, or filler. Based on Wikipedia's "Signs of AI writing."
+description: "Rewrite AI-sounding English prose to sound natural without changing meaning. Use when editing or reviewing English text for AI tells, filler, or chatbot phrasing."
 license: MIT
 metadata:
   version: "3.1.0"

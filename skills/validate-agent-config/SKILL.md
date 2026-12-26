@@ -1,6 +1,7 @@
 ---
 name: validate-agent-config
 description: "Validate the machine's agent configuration: instruction files (AGENTS.md, CLAUDE.md, GEMINI.md, a shared rules file), symlinks, @ imports, skill frontmatter, and referenced binaries. Use when asked to validate, audit, or check the health of skills, rules, or harness integration."
+disable-model-invocation: true
 ---
 
 # Validate agent configuration

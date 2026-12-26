@@ -1,6 +1,6 @@
 ---
 name: pr-description
-description: "Draft a local PR body from the diff and observed validation, or create/edit the remote PR with evidence attachments. Use when writing or updating a PR description, opening a PR, or editing PR #N via '/pr-description', 'escreve a descrição da PR', 'abre a PR', 'cria a PR', or 'edita o body da #N'. Every body carries a Change map (before/after image with legend, new failure messages, system calls, UI before/after). Organizes and publishes evidence; does not run product verification or merge."
+description: "Draft a PR body with a Change map and evidence, or create/edit the remote PR. Use when writing/updating a PR description ('/pr-description', 'abre/cria a PR', 'edita PR #N')."
 ---
 
 # pr-description

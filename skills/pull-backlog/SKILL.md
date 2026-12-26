@@ -1,6 +1,6 @@
 ---
 name: pull-backlog
-description: "Pull ready tickets from the backlog and deliver them through merge unprompted. Use when the user asks whether the backlog has something to pull or tickets are ready (\"tem coisa no backlog para puxarmos?\"), or to work the whole queue of ready tickets (\"continua os tickets\")."
+description: "Pull and deliver ready backlog tickets through merge. Use when asked if tickets are ready (\"tem coisa no backlog para puxarmos?\") or to work the queue (\"continua os tickets\")."
 ---
 
 # /pull-backlog

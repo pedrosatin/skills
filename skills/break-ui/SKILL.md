@@ -1,6 +1,7 @@
 ---
 name: break-ui
 description: Stress-test a UI with realistic worst-case data (long names, huge counts, empty lists, missing fields), render it behind a dev-only toggle, and report each break with its fix. Use when checking a component or screen for overflow, truncation, or edge cases before real data hits it ("tá dando overflow", "texto vazando").
+disable-model-invocation: true
 ---
 
 # Breaking UI
