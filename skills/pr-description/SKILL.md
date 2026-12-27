@@ -25,7 +25,7 @@ Infer from the operator's wording. Bare `/pr-description` with no publish verb a
 1. Read the repo PR template (for example `.github/PULL_REQUEST_TEMPLATE.md`) and language conventions. Map onto the template when present.
 2. Collect the diff (`git diff <base>...<head>`), commits, and **observed** checks from the caller (commands, exits, notes, temp media paths). Do not invent results. On a refresh, write from the current full diff and describe the PR as it now stands; review rounds and the order of fixes stay out of the body.
 3. Write the body to `<repo>/.scratch/pr-description/body.md` on the checkout that owns the branch diff (often a feature worktree). This path is ephemeral draft material, not the issue tracker — specs and tickets stay on the primary worktree per `docs/agents/issue-tracker.md`. Do not commit this file.
-4. Apply `../unslop-br/SKILL.md` for PT-BR prose, or `../humanizer/SKILL.md` for English. Keep code identifiers and quoted material intact. Follow `../publication-hygiene/SKILL.md` for provenance in the body.
+4. If a skill that removes AI writing patterns in the body's language is installed, apply it to the prose. Keep code identifiers and quoted material intact. Follow `../publication-hygiene/SKILL.md` for provenance in the body.
 5. Run the Change map self-check in [`references/change-map.md`](references/change-map.md): every surface the diff touches has its artifact or `N/A: <reason>`. Render the draft with `python3 <skill-dir>/scripts/preview.py <body.md>` (`<skill-dir>` is this skill's folder, not the product repo). Fix every `MERMAID ERROR` and `AVISO DE CONTRASTE` it reports.
 6. Report the body path, the surfaces covered by the Change map, and which Evidence claims are observed vs planned vs N/A.
 

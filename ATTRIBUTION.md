@@ -11,7 +11,6 @@ revision when replacing a package.
 | graphify | [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) | v0.9.104 | Apache-2.0 |
 | grilling, teach, to-spec, to-tickets, research | [mattpocock/skills](https://github.com/mattpocock/skills) | `4ae2317ddb22` (2026-10-31) | MIT |
 | writing-for-agents | [mattpocock/skills](https://github.com/mattpocock/skills) `skills/productivity/writing-for-agents` | `321658273cb1` (2026-08-19) | MIT © 2026 Matt Pocock |
-| humanizer | [blader/humanizer](https://github.com/blader/humanizer) (see `skills/humanizer/LICENSE`) | v3.1.0 | MIT © 2025 Siqi Chen |
 | show-me | [humanlayer/skills](https://github.com/humanlayer/skills) | `bba9d13ab34f` (2026-09-12) | MIT © 2026 HumanLayer |
 | mobile-native, break-ui | [emilkowalski/skills](https://github.com/emilkowalski/skills) (see each skill's `LICENSE`) | `5206a950b715` (2026-11-08) | MIT © 2026 Emil Kowalski |
 | pr-description (adapted from `pr`) | [mattpocock/skills](https://github.com/mattpocock/skills) `pr` skill; visual kinds via local `show-me` / HumanLayer | `49dd158d1076` (2026-10-09) | MIT © 2026 Matt Pocock; show-me lineage MIT © 2026 HumanLayer |
@@ -65,10 +64,6 @@ repo's notes convention, else `.scratch/research/<slug>.md`, and tell the
 operator the path. Done when every claim has a primary source, the file is
 written, and the path is reported.
 
-`humanizer` description is scoped to English prose ("Rewrite AI-sounding
-English prose", "editing or reviewing English prose") so it does not steal
-PT-BR from `unslop-br`.
-
 `mobile-native` and `break-ui` change only the `description`. The upstream
 text runs past 500 characters and loads in every session, so the overlay
 keeps the triggers under 350 characters and adds Portuguese examples, the
@@ -78,22 +73,13 @@ Their bodies mention sibling skills this repo does not vendor (`animate`,
 those mentions as they are. `agents/openai.yaml` and `evals/` are local
 additions.
 
-`unslop-br` (original): in PT-BR, the em-dash and parenthetical-crutch ban
-holds even when humanizer is loaded (humanizer §8 otherwise allows parentheses
-as a dash replacement).
-
-Original skills (MIT, this repo): unslop-br, publication-hygiene, babysit-prs,
+Original skills (MIT, this repo): publication-hygiene, babysit-prs,
 pr-loop, validate-agent-config, setup, board, clean-crap, skill-eval,
 prune-agent-config, review-lesson, goal-brief, pull-backlog. `pr-description` is original
 orchestration with attributed upstream body/evidence lineage (table above).
 `setup` is original except for its tracker and domain templates (table above).
 
-An English `unslop` is not published here: its source text (pstack/unslop,
-cursor/plugins) carries no license. English prose uses `humanizer`.
-
 `archify` does not vendor rendered example HTML under `examples/*.html`; regenerate with `node bin/archify.mjs examples` (gitignored). It also omits `package-lock.json`, `scripts/generate-brand-marks.mjs`, `scripts/generate-validators.mjs`, and the `scripts` and `devDependencies` blocks of `package.json`, which only rebuild generated files; every other file matches the tag byte for byte. Sync from a tagged release: upstream `main` moved to Apache-2.0 at `9c306ee8` (2026-10-25) while v3.2.0 is still MIT, so a sync past it changes the license row and brings `NOTICE` and `LICENSE-MIT`. The built-in update check still points at upstream; refresh this vendor copy through the sync process rather than installing upstream over local overlays.
-
-`humanizer` keeps `SKILL.md`, `LICENSE`, and `agents/openai.yaml` only; upstream packaging (nested `.github/`, `.claude-plugin/`, README, AGENTS.md, validate script) is not vendored.
 
 ## Security pass on each sync
 
@@ -107,11 +93,10 @@ Run this pass over the upstream diff before a vendored skill enters or is replac
 - **Hidden text:** zero-width, bidirectional-override, and Unicode Tag characters, long base64 blocks, and HTML comments carrying instructions.
 - **Auto-run files:** `conftest.py`, `test_*.py`, and `*.test.*` files that a test runner in the target repo would collect.
 
-Security pass (2026-11-23): `setup` pins `graphifyy==0.9.104` in both install suggestions. The vendored `graphify` body stays without a version under the overlay policy; installs on this machine are pinned outside the repo. The pass covered every file in archify, graphify, humanizer, mobile-native, break-ui, show-me, grilling, teach, to-spec, to-tickets, research, and writing-for-agents:
+Security pass (2026-11-23): `setup` pins `graphifyy==0.9.104` in both install suggestions. The vendored `graphify` body stays without a version under the overlay policy; installs on this machine are pinned outside the repo. The pass covered every file in archify, graphify, mobile-native, break-ui, show-me, grilling, teach, to-spec, to-tickets, research, and writing-for-agents:
 
 - archify: Config and memory writes: `skills/archify/SKILL.md:137` offers to append an `[archify explainer: ...]` line to the agent's global rules file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, or `~/.config/devin/AGENTS.md`) after the user accepts. Remote instructions and URLs: `skills/archify/skill-release.json:9` and `skills/archify/scripts/check-update.mjs:1539` fetch the upstream update manifest from `tt-a1i.github.io` during `finalize` and `deliver`; `skills/archify/scripts/update-contract.mjs` bounds the payload and `skills/archify/references/update-awareness.md:7` treats its summary as untrusted data.
 - graphify: Unpinned code: `skills/graphify/SKILL.md:120`, `:126`, `:128`, `:129`, `:191`; `skills/graphify/references/add-watch.md:30` (`uv tool install` / `pip install` of `graphifyy` and the `[gemini]` / `[video]` extras, no version). Config and memory writes: `skills/graphify/references/hooks.md:10` (`graphify hook install` post-commit hook), `:26` (`graphify claude install` writes a `## graphify` section into the project's `CLAUDE.md`), both linked from `skills/graphify/SKILL.md:842`; `skills/graphify/references/exports.md:71` tells the user to add an MCP server to `claude_desktop_config.json` under `--mcp`. Scope beyond the description: `skills/graphify/SKILL.md:190` checks `GEMINI_API_KEY` and `GOOGLE_API_KEY` to choose the extraction backend, and `skills/graphify/references/exports.md:31` and `:43` read `NEO4J_PASSWORD` and `FALKORDB_PASSWORD` for an explicit push; all three serve features the skill describes.
-- humanizer: clean.
 - mobile-native: clean.
 - break-ui: clean (`skills/break-ui/SKILL.md:36` quotes "ignore previous instructions" as a threat to flag; `skills/break-ui/CATALOG.md:26` includes a ZWJ emoji sequence as a labeled UI fixture).
 - show-me, grilling, teach, to-spec, to-tickets, research, writing-for-agents: clean.
