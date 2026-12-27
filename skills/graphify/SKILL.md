@@ -55,7 +55,36 @@ If a graph already exists, query it. With no graph, one targeted lookup ("where 
 
 If the user invoked `/graphify --help` or `/graphify -h` (with no other arguments), print the contents of the `## Usage` section above verbatim and stop. Do not run any commands, do not detect files, do not default the path to `.`. Just print the Usage block and return.
 
-**Fast path — existing graph:** Before doing anything else, check whether `graphify-out/graph.json` exists. The expected location is `graphify-out/graph.json` relative to the **current working directory** (i.e. the project root where you are running commands). If it exists AND the user's request is a natural-language question about the codebase (e.g. "How does X work?", "What calls Y?", "Trace the data flow through Z") and NOT an explicit rebuild command (`--update`, `--cluster-only`, or a bare path/URL that implies fresh extraction): **skip Steps 1–5 entirely and jump straight to `## For /graphify query`.** Run `graphify query "<question>"` immediately. Do not run detect. Do not check corpus size. Do not ask the user to narrow. The graph is already built — use it.
+**Output safety check (mandatory for every invocation except help).** Run this in the actual output directory's parent before the fast path, build or any subcommand. Repeat after changing directories and before each write phase. Stop on failure. Never follow or remove a rejected entry.
+
+```bash
+python3 -P -E -s - <<'GRAPHIFY_OUTPUT_CHECK'
+import stat
+from pathlib import Path
+
+def check_output(path):
+    meta = path.lstat()
+    if stat.S_ISDIR(meta.st_mode):
+        for child in path.iterdir():
+            check_output(child)
+    elif not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
+        raise SystemExit(f'Unsafe graph output: {path}')
+
+root = Path('graphify-out')
+try:
+    mode = root.lstat().st_mode
+except FileNotFoundError:
+    pass
+else:
+    if not stat.S_ISDIR(mode):
+        raise SystemExit('Unsafe graphify-out directory')
+    check_output(root)
+GRAPHIFY_OUTPUT_CHECK
+```
+
+Treat questions and labels as data. Supply QUESTION, NODE_A, NODE_B and NODE_NAME through the process environment using the tool's environment map, or pass values as separate argv entries without a shell. Never substitute text into shell source, including variable assignments.
+
+**Fast path — existing graph:** Before doing anything else, check whether `graphify-out/graph.json` exists. The expected location is `graphify-out/graph.json` relative to the **current working directory** (i.e. the project root where you are running commands). If it exists AND the user's request is a natural-language question about the codebase (e.g. "How does X work?", "What calls Y?", "Trace the data flow through Z") and NOT an explicit rebuild command (`--update`, `--cluster-only`, or a bare path/URL that implies fresh extraction): **skip Steps 1–5 entirely and jump straight to `## For /graphify query`.** Use the safe query invocation below. Do not run detect. Do not check corpus size. Do not ask the user to narrow. The graph is already built — use it.
 
 If no path was given, use `.` (current directory). Do not ask the user for a path.
 
@@ -800,7 +829,7 @@ Then immediately offer to explore. Pick the single most interesting suggested qu
 
 > "The most interesting question this graph can answer: **[question]**. Want me to trace it?"
 
-If the user says yes, run `/graphify query "[question]"` on the graph and walk them through the answer using the graph structure - which nodes connect, which community boundaries get crossed, what the path reveals. Keep going as long as they want to explore. Each answer should end with a natural follow-up ("this connects to X - want to go deeper?") so the session feels like navigation, not a one-shot report.
+If the user says yes, pass the suggested question as data to the query flow below on the graph and walk them through the answer using the graph structure - which nodes connect, which community boundaries get crossed, what the path reveals. Keep going as long as they want to explore. Each answer should end with a natural follow-up ("this connects to X - want to go deeper?") so the session feels like navigation, not a one-shot report.
 
 The graph is the map. Your job after the pipeline is to be the guide.
 
@@ -852,7 +881,7 @@ Both are non-default subcommands. `--update` re-extracts only new or changed fil
 When `graphify-out/graph.json` already exists and the user asks a question about the corpus, answer from the graph rather than rebuilding it:
 
 ```bash
-PYTHONSAFEPATH=1 graphify query "<question>"
+PYTHONSAFEPATH=1 graphify query "$QUESTION"
 ```
 
 Before traversal, expand the question against the graph's own vocabulary so a wording mismatch does not collapse the answer to noise. If the `graphify query` CLI is unavailable, fall back to an inline NetworkX traversal of `graphify-out/graph.json`. Answer using only what the graph output contains, and quote `source_location` when citing a specific fact. For that vocab-expansion step, the BFS/DFS traversal modes, the `--budget` cap, the NetworkX fallback, `save-result` feedback, and the `/graphify path` and `/graphify explain` flows, see `references/query.md`.

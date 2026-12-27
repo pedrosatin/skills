@@ -153,3 +153,13 @@ test('generate-hub ignores symlinked GRAPH_REPORT.md, docs/tickets, package.json
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('reject hardlinked ticket content', async t => {
+  const { readSafeTextFile } = await import('../skills/setup/scripts/scratch-tickets.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-links-'));
+  t.after(() => fs.rmSync(root, { recursive: true }));
+  fs.writeFileSync(path.join(root, 'original'), 'sample');
+  const ticket = path.join(root, 'ticket.md');
+  fs.linkSync(path.join(root, 'original'), ticket);
+  assert.equal(readSafeTextFile(ticket, root), null);
+});

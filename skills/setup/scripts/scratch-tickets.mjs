@@ -97,16 +97,16 @@ export function readSafeTextFile(filePath, rootDir = null, maxBytes = 2 * 1024 *
   let fd = null;
   try {
     const st = fs.lstatSync(filePath);
-    if (!st.isFile() || st.isSymbolicLink() || st.size > maxBytes) return null;
+    if (!st.isFile() || st.isSymbolicLink() || st.nlink !== 1 || st.size > maxBytes) return null;
     if (rootDir) {
       const realFile = fs.realpathSync(filePath);
       const realRoot = fs.realpathSync(rootDir);
       if (realFile !== realRoot && !realFile.startsWith(realRoot + path.sep)) return null;
     }
-    const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
+    const flags = fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0) | (fs.constants.O_NOFOLLOW || 0);
     fd = fs.openSync(filePath, flags);
     const fst = fs.fstatSync(fd);
-    if (!fst.isFile() || fst.size > maxBytes) return null;
+    if (!fst.isFile() || fst.nlink !== 1 || fst.size > maxBytes) return null;
     const buf = Buffer.alloc(fst.size);
     let offset = 0;
     while (offset < fst.size) {

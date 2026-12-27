@@ -9,7 +9,9 @@ Two traversal modes - choose based on the question:
 | BFS (default) | _(none)_ | "What is X connected to?" - broad context, nearest neighbors first |
 | DFS | `--dfs` | "How does X reach Y?" - trace a specific chain or dependency path |
 
-First check the graph exists:
+Run the mandatory output safety check in SKILL.md first. Pass CLI inputs through the process environment or separate argv entries. Never paste values into shell source.
+
+Check the graph exists:
 ```bash
 "$GRAPHIFY_PYTHON" -P -c "
 from pathlib import Path
@@ -64,8 +66,8 @@ Build the **expanded query string** by joining the selected tokens with spaces. 
 
 Prefer the CLI when it is installed:
 ```bash
-PYTHONSAFEPATH=1 graphify query "QUESTION"
-# or: PYTHONSAFEPATH=1 graphify query "QUESTION" --dfs --budget 3000
+PYTHONSAFEPATH=1 graphify query "$QUESTION"
+# or: PYTHONSAFEPATH=1 graphify query "$QUESTION" --dfs --budget 3000
 ```
 
 If the CLI is unavailable, load `graphify-out/graph.json` and run the traversal inline:
@@ -224,7 +226,7 @@ At the **start** of graph work, refresh and read the lessons: run `PYTHONSAFEPAT
 Find the shortest path between two named concepts in the graph. Prefer the CLI when installed:
 
 ```bash
-PYTHONSAFEPATH=1 graphify path "NODE_A" "NODE_B"
+PYTHONSAFEPATH=1 graphify path "$NODE_A" "$NODE_B"
 ```
 
 If the CLI is unavailable, run it inline (pass node names via the single-quoted JSON heredoc on stdin):
@@ -307,7 +309,7 @@ GRAPHIFY_RESULT_EOF
 Give a plain-language explanation of a single node - everything connected to it. Prefer the CLI when installed:
 
 ```bash
-PYTHONSAFEPATH=1 graphify explain "NODE_NAME"
+PYTHONSAFEPATH=1 graphify explain "$NODE_NAME"
 ```
 
 If the CLI is unavailable, run it inline (pass the node name via the single-quoted heredoc on stdin):
