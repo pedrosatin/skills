@@ -381,3 +381,32 @@ test('direct graphify CLI re-exec with -m graphify does not import planted graph
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('reject linked graph outputs before traversal or build', t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'graph-links-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true }));
+  const doc = fs.readFileSync(path.join(GRAPHIFY_DIR, 'SKILL.md'), 'utf8');
+  const guard = extractBashBlocks(doc).find(b => b.includes('GRAPHIFY_OUTPUT_CHECK')) || ':';
+  const check = () => execFileSync('bash', ['-c', guard], { cwd, stdio: 'pipe' });
+  check();
+  fs.mkdirSync(path.join(cwd, 'real'));
+  fs.symlinkSync('real', path.join(cwd, 'graphify-out'));
+  assert.throws(check);
+  fs.unlinkSync(path.join(cwd, 'graphify-out'));
+  fs.mkdirSync(path.join(cwd, 'graphify-out'));
+  check();
+  fs.symlinkSync('../missing', path.join(cwd, 'graphify-out/.vocab.txt'));
+  assert.throws(check);
+});
+
+test('CLI receives suggested questions and labels as data', () => {
+  const doc = fs.readFileSync(path.join(GRAPHIFY_DIR, 'references/query.md'), 'utf8');
+  const value = 'literal $HOME "quoted"';
+  for (const action of ['query', 'path', 'explain']) {
+    const line = findBlock(doc, 'graphify ' + action + ' ').trim().split('\n')[0];
+    const output = execFileSync('bash', ['-c', 'graphify() { printf "%s" "$2"; }\n' + line], {
+      encoding: 'utf8', env: { ...process.env, QUESTION: value, NODE_A: value, NODE_B: value, NODE_NAME: value },
+    });
+    assert.equal(output, value);
+  }
+});
