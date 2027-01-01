@@ -1,0 +1,5 @@
+interface:
+  display_name: "Improve Animations"
+  short_description: "Review, audit, and fix existing motion"
+policy:
+  allow_implicit_invocation: false

@@ -12,7 +12,7 @@ revision when replacing a package.
 | grilling, teach, to-spec, to-tickets, research | [mattpocock/skills](https://github.com/mattpocock/skills) | `4ae2317ddb22` (2026-10-31) | MIT |
 | writing-for-agents | [mattpocock/skills](https://github.com/mattpocock/skills) `skills/productivity/writing-for-agents` | `321658273cb1` (2026-08-19) | MIT © 2026 Matt Pocock |
 | show-me | [humanlayer/skills](https://github.com/humanlayer/skills) | `bba9d13ab34f` (2026-09-12) | MIT © 2026 HumanLayer |
-| mobile-native, break-ui | [emilkowalski/skills](https://github.com/emilkowalski/skills) (see each skill's `LICENSE`) | `5206a950b715` (2026-11-08) | MIT © 2026 Emil Kowalski |
+| mobile-native, break-ui, emil-design-eng, improve-animations, choreograph, gestures, pick-ui-library, learn-taste, find-me-a-prompt | [emilkowalski/skills](https://github.com/emilkowalski/skills) (see each skill's `LICENSE`) | `f5ea3bc73409` (2027-01-01) | MIT © 2026 Emil Kowalski |
 | pr-description (adapted from `pr`) | [mattpocock/skills](https://github.com/mattpocock/skills) `pr` skill; visual kinds via local `show-me` / HumanLayer | `49dd158d1076` (2026-10-09) | MIT © 2026 Matt Pocock; show-me lineage MIT © 2026 HumanLayer |
 | setup, templates only (`templates/issue-tracker.md` adapted from `setup-matt-pocock-skills/issue-tracker-local.md`, `templates/domain.md` from `domain-modeling`) | [mattpocock/skills](https://github.com/mattpocock/skills) `skills/engineering` | `321658273cb1` (2026-08-19) | MIT © 2026 Matt Pocock |
 
@@ -64,16 +64,30 @@ repo's notes convention, else `.scratch/research/<slug>.md`, and tell the
 operator the path. Done when every claim has a primary source, the file is
 written, and the path is reported.
 
-`mobile-native` and `break-ui` change only the `description`. The upstream
+`mobile-native` and `break-ui` change only the frontmatter: the `description`
+and `disable-model-invocation: true`. The upstream
 text runs past 500 characters and loads in every session, so the overlay
 keeps the triggers under 350 characters and adds Portuguese examples, the
 language of the prompts that should fire them. Reapply after syncing upstream.
-Their bodies mention sibling skills this repo does not vendor (`animate`,
-`animate-expo`, `prototype`, `review-animations`, `emil-design-eng`); leave
-those mentions as they are. `agents/openai.yaml` and `evals/` are local
+Their bodies mention sibling skills this repo does not vendor (such as
+`animate-expo`); leave those mentions as they are. `agents/openai.yaml` and `evals/` are local
 additions.
 
-Original skills (MIT, this repo): publication-hygiene, babysit-prs,
+`emil-design-eng`, `improve-animations`, `choreograph`, and `gestures` add
+`disable-model-invocation: true`, because `frontend` opens them by path and
+their long descriptions would load in every session. `pick-ui-library`,
+`learn-taste`, and `find-me-a-prompt` already ship with it. In all seven,
+`LICENSE` is the upstream root license and `agents/openai.yaml` (manual
+invocation) is a local addition; the bodies match upstream. `PROMPTS.md` in
+`find-me-a-prompt` quotes prompts by several people: keep each author and link.
+`fix-layout-shift` stays out: upstream dropped its measurement script.
+
+`frontend` is original text. Its `CREDITS.md` lists the ideas rewritten from
+`agentic-design` and `universal-ui-skills`. It overrides two upstream
+behaviors on purpose: `find-me-a-prompt` runs a chosen prompt as if the user
+had typed it, and some guides stop or widen scope on their own.
+
+Original skills (MIT, this repo): frontend, publication-hygiene, babysit-prs,
 pr-loop, validate-agent-config, setup, board, clean-crap, skill-eval,
 prune-agent-config, review-lesson, goal-brief, pull-backlog. `pr-description` is original
 orchestration with attributed upstream body/evidence lineage (table above).
@@ -98,7 +112,9 @@ Security pass (2026-11-23): `setup` pins `graphifyy==0.9.104` in both install su
 - archify: Config and memory writes: `skills/archify/SKILL.md:137` offers to append an `[archify explainer: ...]` line to the agent's global rules file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, or `~/.config/devin/AGENTS.md`) after the user accepts. Remote instructions and URLs: `skills/archify/skill-release.json:9` and `skills/archify/scripts/check-update.mjs:1539` fetch the upstream update manifest from `tt-a1i.github.io` during `finalize` and `deliver`; `skills/archify/scripts/update-contract.mjs` bounds the payload and `skills/archify/references/update-awareness.md:7` treats its summary as untrusted data.
 - graphify: Unpinned code: `skills/graphify/SKILL.md:120`, `:126`, `:128`, `:129`, `:191`; `skills/graphify/references/add-watch.md:30` (`uv tool install` / `pip install` of `graphifyy` and the `[gemini]` / `[video]` extras, no version). Config and memory writes: `skills/graphify/references/hooks.md:10` (`graphify hook install` post-commit hook), `:26` (`graphify claude install` writes a `## graphify` section into the project's `CLAUDE.md`), both linked from `skills/graphify/SKILL.md:842`; `skills/graphify/references/exports.md:71` tells the user to add an MCP server to `claude_desktop_config.json` under `--mcp`. Scope beyond the description: `skills/graphify/SKILL.md:190` checks `GEMINI_API_KEY` and `GOOGLE_API_KEY` to choose the extraction backend, and `skills/graphify/references/exports.md:31` and `:43` read `NEO4J_PASSWORD` and `FALKORDB_PASSWORD` for an explicit push; all three serve features the skill describes.
 - mobile-native: clean.
-- break-ui: clean (`skills/break-ui/SKILL.md:36` quotes "ignore previous instructions" as a threat to flag; `skills/break-ui/CATALOG.md:26` includes a ZWJ emoji sequence as a labeled UI fixture).
+- break-ui: clean (`skills/break-ui/SKILL.md:37` quotes "ignore previous instructions" as a threat to flag; `skills/break-ui/CATALOG.md:26` includes a ZWJ emoji sequence as a labeled UI fixture).
 - show-me, grilling, teach, to-spec, to-tickets, research, writing-for-agents: clean.
+
+Security pass (2027-01-01), every file of the nine emilkowalski/skills packages at `f5ea3bc73409`: no load-time execution, unpinned installs, or hidden text. Config and memory writes: `skills/learn-taste/SKILL.md` proposes rules for `DESIGN.md` and a pointer line in `CLAUDE.md` or `AGENTS.md`, written only after approval, and its entry format stores the user's words in a comment; `frontend` tells the agent to leave them out of public repositories. Scope: the same skill reads `~/.claude/projects/` transcripts when the user names earlier sessions, and after approval it can also write a project skill or a lint check and run that check across the codebase. `skills/find-me-a-prompt/PROMPTS.md` holds third-party prompts, some destructive ("delete half the codebase"), run only after the user picks one. The "ignore previous instructions" lines in `break-ui`, `choreograph`, and `improve-animations` quote a threat to flag.
 
 The checklist adapts the behavioral and structural checks of `skill-scanner` from [getsentry/skills](https://github.com/getsentry/skills/tree/e94f222/skills/skill-scanner) (Apache-2.0), rewritten, not copied. That repository also inspired the PR-check wait and review Coverage section in `pr-loop`, the near-miss and holdout cases in `skill-eval`, and the body sizing and refresh rules in `pr-description`; no text was vendored.

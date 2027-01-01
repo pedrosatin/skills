@@ -1,0 +1,5 @@
+interface:
+  display_name: "Emil Design Engineering"
+  short_description: "Build and polish UI motion and details"
+policy:
+  allow_implicit_invocation: false

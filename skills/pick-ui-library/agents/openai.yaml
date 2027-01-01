@@ -1,0 +1,5 @@
+interface:
+  display_name: "Pick UI Library"
+  short_description: "Choose a library for a frontend task"
+policy:
+  allow_implicit_invocation: false

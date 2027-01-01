@@ -1,0 +1,5 @@
+interface:
+  display_name: "Gestures"
+  short_description: "Build drag, swipe, and sheet interactions"
+policy:
+  allow_implicit_invocation: false

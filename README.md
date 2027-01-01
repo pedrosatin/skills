@@ -1,6 +1,6 @@
 # skills
 
-Twenty-four skills that teach coding agents how I like work done: planning, pull requests and code quality. They work with Claude Code, Codex, Gemini, Cursor, OpenCode and other agents.
+Thirty-two skills that teach coding agents how I like work done: planning, pull requests, code quality and frontend. They work with Claude Code, Codex, Gemini, Cursor, OpenCode and other agents.
 
 ```sh
 npx skills add pedrosatin/skills
@@ -11,6 +11,7 @@ Skills worth trying first:
 - **[`pr-loop`](skills/pr-loop/SKILL.md).** Takes one backlog item from code to a reviewed pull request.
 - **[`grilling`](skills/grilling/SKILL.md).** Questions your plan before anyone writes code. `to-spec` and `to-tickets` turn the answers into work.
 - **[`clean-crap`](skills/clean-crap/SKILL.md).** Blocks delivery when complex JavaScript or TypeScript lacks tests.
+- **[`frontend`](skills/frontend/SKILL.md).** Builds, reviews, and finds what to improve in a web UI, opening a specialist guide only when the task needs one.
 - **[`archify`](skills/archify/SKILL.md).** Draws architecture diagrams as interactive HTML.
 
 > [!IMPORTANT]
@@ -32,6 +33,7 @@ Original skills:
 - `pull-backlog`: surveys the backlog and delivers the ready tickets through `pr-loop`, two at a time, merging each PR the reviewer approves.
 - `clean-crap`: gates delivery on a CRAP threshold (cyclomatic complexity joined with LCOV coverage) via a bundled JS/TS CLI.
 - `validate-agent-config`: validates instruction entry points and skill configuration consistency.
+- `frontend`: builds, reviews, and suggests work on web UI, and routes to the Emil Kowalski guides below.
 - `setup`: initializes local specs, tickets, and the HTML Project Hub.
 - `board`: opens `.scratch/index.html` and points to `/setup` when the board is missing.
 
@@ -43,6 +45,7 @@ Vendored skills and tools (see `ATTRIBUTION.md`):
 - `writing-for-agents`: rubric for documents an agent consumes (skills, `AGENTS.md`, `CLAUDE.md`), from Matt Pocock.
 - `show-me`: concise visual sketches for conversation and PR summaries, from HumanLayer (local path and opener adaptations; see `ATTRIBUTION.md`).
 - `mobile-native`, `break-ui`: make mobile web apps feel native and stress-test UI with worst-case data, from Emil Kowalski (shorter descriptions; see `ATTRIBUTION.md`).
+- `emil-design-eng`, `improve-animations`, `choreograph`, `gestures`, `pick-ui-library`, `learn-taste`, `find-me-a-prompt`: Emil Kowalski's guides for motion, gestures, library choice, design rules, and prompts worth running. Manual invocation only; `frontend` reads them by path.
 
 </details>
 

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Find Me a Prompt"
+  short_description: "Find prompts worth running on this project"
+policy:
+  allow_implicit_invocation: false

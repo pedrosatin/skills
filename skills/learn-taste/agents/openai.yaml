@@ -1,0 +1,5 @@
+interface:
+  display_name: "Learn Taste"
+  short_description: "Turn design corrections into project rules"
+policy:
+  allow_implicit_invocation: false
