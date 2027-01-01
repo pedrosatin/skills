@@ -1,0 +1,5 @@
+interface:
+  display_name: "Choreograph"
+  short_description: "Coordinate elements that animate together"
+policy:
+  allow_implicit_invocation: false

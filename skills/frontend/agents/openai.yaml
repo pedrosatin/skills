@@ -1,0 +1,5 @@
+interface:
+  display_name: "Frontend"
+  short_description: "Build, review, and find what to improve in web UI"
+policy:
+  allow_implicit_invocation: true
